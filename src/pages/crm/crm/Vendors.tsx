@@ -594,14 +594,18 @@ export default function Vendors() {
                 </TableHeader>
                 <TableBody>
                   {vendors
-                    .filter((v) => v.spend.length)
+                    .filter((v) => (v.spend ?? []).length)
                     .map((v) => (
                       <TableRow key={v._id}>
                         <TableCell className="text-sm font-medium">
                           {v.legalName}
                         </TableCell>
                         {SPEND_MONTHS.slice(0, 8).map((m, i) => {
-                          const e = v.spend[i];
+                          const e = (v.spend ?? []).find(
+                            (x) =>
+                              x.month ===
+                              `${new Date().getFullYear()}-${String(i + 1).padStart(2, "0")}`,
+                          );
                           return (
                             <TableCell key={m} className="text-xs">
                               {e && e.amount

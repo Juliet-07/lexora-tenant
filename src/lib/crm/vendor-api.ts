@@ -51,6 +51,9 @@ export interface VendorActivity {
 export interface VendorSpendEntry {
   month: string; // "2026-01"
   amount: number;
+  // "bills" = paid Finance bills (incl. bills raised from a PO);
+  // "manual" = a month recorded by hand with no paid bill.
+  source?: "bills" | "manual";
 }
 
 // One message in the approver / tenant comment thread on a vendor.
@@ -198,8 +201,14 @@ export const DD_CHECKLIST_LABELS = [
 ];
 
 // ── Derived helpers ────────────────────────────────────────────
-export const vendorSpendYtd = (v: Vendor) =>
-  v.spend.reduce((s, e) => s + e.amount, 0);
+// Spend comes from the vendor's paid Finance bills (plus any manually
+// recorded month with no bill). Year to date = the current calendar year.
+export const vendorSpendYtd = (v: Vendor) => {
+  const year = String(new Date().getFullYear());
+  return (v.spend ?? [])
+    .filter((e) => !e.month || e.month.startsWith(year))
+    .reduce((s, e) => s + (e.amount ?? 0), 0);
+};
 
 export function daysUntil(dateStr: string): number {
   const d = new Date(dateStr).getTime();

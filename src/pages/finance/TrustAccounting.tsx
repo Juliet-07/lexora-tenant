@@ -657,7 +657,11 @@ export default function TrustAccounting() {
               person and authorised by a different one. Above a ledger's
               per-request limit two other people must approve. Nobody can
               approve their own request, and every drawdown has to point at a
-              real invoice, bill, mandate or deposit.
+              real invoice, bill, mandate or deposit.{" "}
+              <strong>Who can authorise:</strong> the account owner and any
+              employee with the Finance Manager role — there is no separate
+              authoriser list, so to add an authoriser give that employee the
+              Finance Manager role.
             </p>
           </div>
           <Card>

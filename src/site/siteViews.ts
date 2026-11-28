@@ -278,6 +278,15 @@ export const contactView: SiteView = {
   noCta: true,
 };
 
+export const eventRegisterView: SiteView = {
+  id: "eventreg",
+  file: null,
+  path: "/events/register",
+  title: "Register for an event",
+  classes: "sector gt-view",
+  noCta: true,
+};
+
 export const sectorNames = sectorRows.map(([slug, , name]) => ({ slug, name }));
 
 // Old URLs (from the previous marketing site) -> new slugs, so shared links
@@ -311,6 +320,7 @@ export function viewForPath(pathname: string): SiteView | null {
   if (p === "/") return homeView;
   if (p === "/insights" || p.startsWith("/insights/")) return insightsView;
   if (p === "/contact") return contactView;
+  if (p === "/events/register") return eventRegisterView;
   const seg = p.split("/").filter(Boolean);
   if (seg[0] === "industries" && seg[1])
     return sectorViews[seg[1]] ?? industriesView;

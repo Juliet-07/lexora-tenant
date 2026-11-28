@@ -50,7 +50,6 @@ import {
   decideVendorApproval,
   addVendorApprovalComment,
   vendorSpendYtd,
-  SPEND_MONTHS,
   type VendorStatus,
 } from "@/lib/crm/vendor-api";
 import { fetchVendorContracts } from "@/lib/crm/tools-api";
@@ -60,6 +59,14 @@ import { RISK_TONE, STATUS_TONE, CONTRACT_TONE } from "@/pages/crm/crm/Vendors";
 
 const money = (n: number, c = defaultCurrency()) =>
   `${c === "USD" ? "$" : `${c} `}${n.toLocaleString()}`;
+
+const spendMonthLabel = (m: string) => {
+  const [y, mo] = m.split("-");
+  const d = new Date(Number(y), Number(mo) - 1, 1);
+  return Number.isNaN(d.getTime())
+    ? m
+    : d.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+};
 
 function DetailBlock({
   title,
@@ -115,6 +122,7 @@ export function VendorSheet({
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["vendor", vendorId] });
     queryClient.invalidateQueries({ queryKey: ["vendors"] });
+    queryClient.invalidateQueries({ queryKey: ["finance-vendors"] });
   };
 
   const [contractOpen, setContractOpen] = useState(false);
@@ -538,21 +546,31 @@ export function VendorSheet({
                   {money(vendorSpendYtd(vendor), vendor.currency)}
                 </p>
               </div>
-              {vendor.spend.length === 0 ? (
+              {(vendor.spend ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-6">
                   No spend recorded yet.
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {vendor.spend.map((e, i) => (
+                  {(vendor.spend ?? []).map((e) => (
                     <div key={e.month} className="flex items-center gap-2">
-                      <span className="text-xs w-10 text-muted-foreground">
-                        {SPEND_MONTHS[i] ?? e.month}
+                      <span
+                        className="text-xs w-16 text-muted-foreground"
+                        title={
+                          e.source === "manual"
+                            ? "Recorded manually"
+                            : "From paid bills"
+                        }
+                      >
+                        {spendMonthLabel(e.month)}
                       </span>
                       <Progress
                         value={
                           (e.amount /
-                            Math.max(...vendor.spend.map((s) => s.amount), 1)) *
+                            Math.max(
+                              ...(vendor.spend ?? []).map((s) => s.amount),
+                              1,
+                            )) *
                           100
                         }
                         className="h-2 flex-1"

@@ -1,6 +1,6 @@
+import { Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import Login from "@/pages/Login";
 import ForgotPassword from "@/pages/ForgotPassword";
 import Reactivate from "@/pages/Reactivate";
 import ResetPassword from "@/pages/ResetPassword";
@@ -24,7 +24,7 @@ import DealContractReviewPage from "@/pages/grc/deals/DealContractReview";
 import DealOfferReviewPage from "@/pages/grc/deals/DealOfferReview";
 import DealSignPage from "@/pages/public/DealSignPage";
 import SignToolContractPage from "@/pages/public/SignToolContractPage";
-import { siteRoutes } from "@/site/routes";
+import { siteRoutes, LoginPage } from "@/site/routes";
 import EventRegisterPage from "@/pages/public/EventRegisterPage";
 import EventFeedbackPage from "@/pages/public/EventFeedbackPage";
 import UnsubscribePage from "@/pages/public/UnsubscribePage";
@@ -196,7 +196,18 @@ export function AppRoutes() {
     return (
       <Routes>
         {siteRoutes}
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={
+            <Suspense
+              fallback={
+                <div style={{ minHeight: "100vh", background: "#0A1428" }} />
+              }
+            >
+              <LoginPage />
+            </Suspense>
+          }
+        />
       </Routes>
     );
   }

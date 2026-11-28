@@ -122,6 +122,7 @@ export function AddVendorDialog({
       }),
     onSuccess: (v) => {
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      queryClient.invalidateQueries({ queryKey: ["finance-vendors"] });
       toast({
         title: "Vendor registered",
         description: `${v.legalName} added — due diligence evidence can now be uploaded from the vendor's Diligence tab.`,

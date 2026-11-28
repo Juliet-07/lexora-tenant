@@ -12,6 +12,7 @@ import {
 } from "./siteViews";
 
 const ContactView = lazy(() => import("./ContactView"));
+const EventRegisterView = lazy(() => import("./EventRegisterView"));
 const InsightsView = lazy(() => import("./InsightsView"));
 
 export const HomePage = () => <HtmlView view={homeView} />;
@@ -62,5 +63,11 @@ export const InsightsPage = () => (
 export const ContactPage = () => (
   <Suspense fallback={<Fallback />}>
     <ContactView />
+  </Suspense>
+);
+
+export const EventRegisterPage = () => (
+  <Suspense fallback={<Fallback />}>
+    <EventRegisterView />
   </Suspense>
 );

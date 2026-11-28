@@ -13792,3 +13792,11 @@ html.lx-menu-open {
 .lxsite .gt-hint a {
   color: #f7e2a6;
 }
+
+/* sign-in form spacing */
+.lxsite .lx-f {
+  margin-bottom: 14px;
+}
+.lxsite .lx-row {
+  margin: 2px 0 20px;
+}

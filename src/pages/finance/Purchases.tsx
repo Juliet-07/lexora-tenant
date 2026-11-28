@@ -48,6 +48,7 @@ import {
   Upload,
   Paperclip,
   Eye,
+  Receipt,
 } from "lucide-react";
 import { ApprovalDetailsDialog } from "@/components/finance/ApprovalDetailsDialog";
 import {
@@ -147,8 +148,8 @@ const purchasesWorkflow = [
   },
 ];
 
-const money = (n: number, c = defaultCurrency()) =>
-  n.toLocaleString(undefined, {
+const money = (n: number | null | undefined, c = defaultCurrency()) =>
+  (Number(n) || 0).toLocaleString(undefined, {
     style: "currency",
     currency: c,
   });
@@ -174,7 +175,9 @@ export default function Purchases() {
   const [details, setDetails] = useState<ApprovalDetails | null>(null);
 
   const { data: vendors = [] } = useQuery({
-    queryKey: ["vendors"],
+    // Not ["vendors"] — the CRM Vendor Management page caches its own,
+    // differently-shaped list under that key.
+    queryKey: ["finance-vendors"],
     queryFn: fetchVendors,
   });
   const { data: boardMembers = [] } = useQuery({
@@ -1236,7 +1239,7 @@ export default function Purchases() {
                         {v.wht ? "15% non-resident" : "—"}
                       </TableCell>
                       <TableCell className="text-sm font-semibold">
-                        {money(v.outstanding, v.currency)}
+                        {money(v.outstanding ?? 0, v.currency)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
@@ -1596,6 +1599,31 @@ export default function Purchases() {
                       onClick={() => issuePoMut.mutate(selectedPo._id)}
                     >
                       <Send className="mr-2 h-4 w-4" /> Issue to vendor
+                    </Button>
+                  )}
+                  {["Issued", "Fulfilled"].includes(selectedPo.status) && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setBillPayeeMode("vendor");
+                        setBillDraft({
+                          vendorId: selectedPo.vendorId,
+                          vendorName: "",
+                          boardMemberId: "",
+                          poId: selectedPo._id,
+                          description: `Against ${selectedPo.ref}`,
+                          category: "",
+                          dueOn: "",
+                          amount: selectedPo.total,
+                          currency: selectedPo.currency,
+                          recurring: false,
+                        });
+                        setBillReceiptFile(null);
+                        setSelectedPo(null);
+                        setNewBillOpen(true);
+                      }}
+                    >
+                      <Receipt className="mr-2 h-4 w-4" /> Create bill from PO
                     </Button>
                   )}
                   {selectedPo.status === "Issued" && (

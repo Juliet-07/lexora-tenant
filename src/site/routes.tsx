@@ -17,6 +17,10 @@ const AdvisoryServicePage = page("AdvisoryServicePage");
 const ProfilePage = page("ProfilePage");
 const InsightsPage = page("InsightsPage");
 const ContactPage = page("ContactPage");
+const EventRegisterPage = page("EventRegisterPage");
+
+// The sign-in page lives outside the marketing layout (no header/footer).
+export const LoginPage = lazy(() => import("./LoginPage"));
 
 const Splash = () => (
   <div style={{ minHeight: "100vh", background: "#0E1A33" }} />
@@ -40,6 +44,7 @@ export const siteRoutes = (
     <Route path="/insights" element={<InsightsPage />} />
     <Route path="/insights/:slug" element={<InsightsPage />} />
     <Route path="/events" element={<StaticPage name="events" />} />
+    <Route path="/events/register" element={<EventRegisterPage />} />
     <Route path="/about" element={<StaticPage name="about" />} />
     <Route path="/about/:slug" element={<ProfilePage />} />
     <Route path="/contact" element={<ContactPage />} />
