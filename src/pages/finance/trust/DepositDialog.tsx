@@ -57,6 +57,7 @@ export function DepositDialog({
     internalNotes: "",
   });
   const [files, setFiles] = useState<File[]>([]);
+  const [postToBank, setPostToBank] = useState(true);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
@@ -103,15 +104,23 @@ export function DepositDialog({
           sourceOfFunds: f.sourceOfFunds.trim(),
           purpose: f.purpose.trim() || undefined,
           internalNotes: f.internalNotes.trim() || undefined,
+          postToBank,
         },
         files,
       ),
-    onSuccess: () => {
+    onSuccess: (res: any) => {
+      const bank = postToBank
+        ? res?.bankPosted
+          ? " Added to the trust bank account."
+          : ` Not added to the bank account yet${res?.bankPostError ? ` (${res.bankPostError})` : ""} — post it from Movements or Reconciliation.`
+        : " Post it to the bank account from Movements or Reconciliation.";
       toast({
         title: "Deposit recorded",
-        description: files.length
-          ? "Balance updated, evidence attached."
-          : "Balance updated. No evidence attached yet — add it from the movement.",
+        description:
+          (files.length
+            ? "Ledger updated, evidence attached."
+            : "Ledger updated. No evidence attached yet — add it from the movement.") +
+          bank,
       });
       onDone();
       onClose();
@@ -250,6 +259,24 @@ export function DepositDialog({
               onChange={(e) => set("internalNotes", e.target.value)}
             />
           </Field>
+          <label className="flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={postToBank}
+              onChange={(e) => setPostToBank(e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">
+                Also post this deposit to the trust bank account
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Adds it to the bank feed so the bank balance and the client
+                ledgers move together. Untick only if you will import the bank
+                line yourself.
+              </span>
+            </span>
+          </label>
         </div>
         <DialogFooter className="items-center gap-2 sm:justify-between">
           <p className="text-xs text-destructive">{problem}</p>

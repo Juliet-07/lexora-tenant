@@ -49,6 +49,7 @@ import {
   type TrustReportKind,
 } from "@/lib/crm/finance-api";
 import { LedgerStatusBadge, fmtDate, fmtDateTime, money } from "./trustShared";
+import { BankPostingBanner } from "./BankPosting";
 
 const useErr = () => {
   const { toast } = useToast();
@@ -160,6 +161,13 @@ export function ReconciliationPanel({ ledgers }: { ledgers: TrustLedger[] }) {
         </CardHeader>
         {check && (
           <CardContent className="space-y-4">
+            {!check.matched && (check.unpostedCount ?? 0) > 0 && (
+              <BankPostingBanner
+                bankAccountId={selected}
+                currency={cur}
+                explainsVariance={check.explainedByUnposted}
+              />
+            )}
             <div
               className={`flex items-start gap-3 rounded-md border p-4 ${
                 check.matched
@@ -181,7 +189,7 @@ export function ReconciliationPanel({ ledgers }: { ledgers: TrustLedger[] }) {
                 <p className="text-sm text-muted-foreground">
                   {check.matched
                     ? `The bank balance of ${money(check.bankBalance, cur)} matches the sum of ${check.ledgerCount} client ledger(s).`
-                    : `The bank shows ${money(check.bankBalance, cur)} but the ${check.ledgerCount} client ledger(s) add up to ${money(check.ledgerTotal, cur)}. Find and clear the difference before any further drawdowns.`}
+                    : `The bank shows ${money(check.bankBalance, cur)} but the ${check.ledgerCount} client ledger(s) add up to ${money(check.ledgerTotal, cur)}. ${(check.unpostedCount ?? 0) > 0 ? "Movements not yet posted to the bank account are the usual cause — see above. " : ""}Find and clear the difference before any further drawdowns.`}
                   {ranAt[selected] &&
                     ` Last run ${fmtDateTime(ranAt[selected])}.`}
                 </p>

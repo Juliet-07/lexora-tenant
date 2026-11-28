@@ -63,6 +63,7 @@ import {
 } from "@/lib/crm/finance-api";
 import { NewLedgerDialog } from "./trust/NewLedgerDialog";
 import { DepositDialog } from "./trust/DepositDialog";
+import { BankPostCell, BankPostingBanner } from "./trust/BankPosting";
 import { DrawdownDialog } from "./trust/DrawdownDialog";
 import { EditLedgerDialog } from "./trust/EditLedgerDialog";
 import { MovementDetailDialog } from "./trust/MovementDetail";
@@ -109,6 +110,9 @@ export default function TrustAccounting() {
     qc.invalidateQueries({ queryKey: ["trustIntegrity"] });
     qc.invalidateQueries({ queryKey: ["trustInterest"] });
     qc.invalidateQueries({ queryKey: ["trustAudit"] });
+    qc.invalidateQueries({ queryKey: ["trustBankPending"] });
+    qc.invalidateQueries({ queryKey: ["bankAccounts"] });
+    qc.invalidateQueries({ queryKey: ["bankTransactions"] });
   };
 
   const { data: ledgers = [] } = useQuery({
@@ -562,7 +566,8 @@ export default function TrustAccounting() {
         </TabsContent>
 
         {/* ── Movements ── */}
-        <TabsContent value="movements">
+        <TabsContent value="movements" className="space-y-4">
+          <BankPostingBanner />
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
@@ -1223,6 +1228,7 @@ function MovementsTable({
           {!compact && <TableHead>Reference</TableHead>}
           {!compact && <TableHead>Prepared by</TableHead>}
           <TableHead>Status</TableHead>
+          <TableHead>Trust bank</TableHead>
           <TableHead className="text-right">Amount</TableHead>
         </TableRow>
       </TableHeader>
@@ -1269,6 +1275,9 @@ function MovementsTable({
               <TableCell>
                 <MovementStatusBadge status={m.status} />
               </TableCell>
+              <TableCell>
+                <BankPostCell m={m} />
+              </TableCell>
               <TableCell
                 className={`text-right font-medium ${dead ? "text-muted-foreground line-through" : out ? "" : "text-success"}`}
               >
@@ -1281,7 +1290,7 @@ function MovementsTable({
         {!rows.length && (
           <TableRow>
             <TableCell
-              colSpan={compact ? 5 : 8}
+              colSpan={compact ? 6 : 9}
               className="py-8 text-center text-sm text-muted-foreground"
             >
               No movements.

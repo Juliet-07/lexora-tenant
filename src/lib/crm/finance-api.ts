@@ -2225,6 +2225,10 @@ export interface TrustIntegrityCheck {
   ledgerCount: number;
   variance: number;
   matched: boolean;
+  // Movements the client ledgers carry that are not on the bank account yet.
+  unpostedCount?: number;
+  unpostedNet?: number;
+  explainedByUnposted?: boolean;
   ledgers: TrustIntegrityRow[];
 }
 export const fetchTrustIntegrityCheck = async (
@@ -2290,9 +2294,20 @@ export interface TrustMovement {
   periodStart: string | null;
   periodEnd: string | null;
   firmRetained: boolean;
+  // When this movement was added to the trust bank account's feed.
+  bankPostedAt?: string | null;
+  bankPostedBy?: string | null;
   documents: TrustDocument[];
   createdAt: string;
 }
+
+// Does this movement belong on the trust bank account's feed?
+// Deposits, client interest and approved drawdowns do; drafts, awaiting and
+// rejected drawdowns and interest the firm keeps do not.
+export const isBankPostable = (m: TrustMovement) =>
+  (m.type === "Deposit" && m.status === "Recorded") ||
+  (m.type === "Interest" && m.status === "Recorded" && !m.firmRetained) ||
+  (m.type === "Drawdown" && m.status === "Approved");
 export const fetchTrustMovements = async (filters?: {
   ledgerId?: string;
   type?: string;
@@ -2338,6 +2353,8 @@ export const recordTrustDeposit = async (
     sourceOfFunds: string;
     purpose?: string;
     internalNotes?: string;
+    // also add it to the trust bank account (default true)
+    postToBank?: boolean;
   },
   files: File[] = [],
 ): Promise<TrustMovement> =>
@@ -2392,6 +2409,32 @@ export const rejectTrustDrawdown = async (
   reason?: string,
 ): Promise<TrustMovement> =>
   unwrap(await api.post(`/finance/trust-movements/${id}/reject`, { reason }));
+
+// ── Posting to the trust bank account ──
+export const postTrustMovementToBank = async (
+  id: string,
+): Promise<TrustMovement> =>
+  unwrap(await api.post(`/finance/trust-movements/${id}/post-to-bank`, {}));
+export const fetchTrustBankPending = async (
+  bankAccountId?: string,
+): Promise<{ count: number; net: number }> =>
+  unwrap(
+    await api.get("/finance/trust-movements/bank-posting/pending", {
+      params: { bankAccountId },
+    }),
+  );
+export const postAllTrustToBank = async (
+  bankAccountId?: string,
+): Promise<{
+  posted: number;
+  net: number;
+  failed: { ref: string; error: string }[];
+}> =>
+  unwrap(
+    await api.post("/finance/trust-movements/bank-posting/run", {
+      bankAccountId,
+    }),
+  );
 
 // ── Interest performance ──
 export interface TrustInterestMonth {
