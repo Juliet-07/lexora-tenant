@@ -9,6 +9,7 @@ import {
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { eventWhen, fetchPublicEvents } from "./eventsApi";
 import { initView } from "./fx/view";
 import { prefersReducedMotion } from "./fx/core";
 import { useSite } from "./SiteLayout";
@@ -17,20 +18,6 @@ import { useSite } from "./SiteLayout";
 // Events are authored in the Super Admin app (Events) and every
 // registration lands back there. "General interest" is always offered so
 // the form still works before any event is published.
-
-interface PublicEvent {
-  _id: string;
-  title: string;
-  slug: string;
-  format: string;
-  audience: string;
-  description: string;
-  startsAt: string | null;
-  venue: string;
-  dateNote: string;
-  status: "Open for registration" | "Registration closed";
-  full: boolean;
-}
 
 const GENERAL = "general";
 const ATTENDEE_TYPES = [
@@ -45,21 +32,7 @@ const ATTENDEE_TYPES = [
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const LBL = ["Continue", "Confirm registration"];
 
-const when = (e: PublicEvent) =>
-  e.startsAt
-    ? new Date(e.startsAt).toLocaleDateString(undefined, {
-        weekday: "long",
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : e.dateNote || "Date to be announced";
-
-async function fetchEvents(): Promise<PublicEvent[]> {
-  const res = await api.get("/public/events");
-  const d = res.data?.data ?? res.data;
-  return Array.isArray(d) ? d : [];
-}
+const when = eventWhen;
 
 export default function EventRegisterView() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -90,7 +63,7 @@ export default function EventRegisterView() {
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ["public-events"],
-    queryFn: fetchEvents,
+    queryFn: fetchPublicEvents,
     staleTime: 60_000,
   });
   const open = events.filter(

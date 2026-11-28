@@ -4693,8 +4693,11 @@
 .lxsite .price.talk b {
   font-family: "DM Serif Display", serif;
   font-weight: 400;
-  font-size: 52px;
+  /* one line, sized to the card (it wrapped and overprinted the user
+     count line beneath it) */
+  font-size: clamp(34px, 3vw, 44px);
   line-height: 1.1;
+  white-space: nowrap;
   background: linear-gradient(135deg, #f7e2a6, #e0b04a);
   -webkit-background-clip: text;
   background-clip: text;
@@ -13799,4 +13802,153 @@ html.lx-menu-open {
 }
 .lxsite .lx-row {
   margin: 2px 0 20px;
+}
+
+/* keep the form clear of the fixed header when a step change scrolls to it */
+.lxsite .gt-form {
+  scroll-margin-top: 112px;
+}
+
+/* live events (published from the Super Admin app) */
+.lxsite .evl {
+  position: relative;
+  padding: 90px 0 10px;
+  background: #0a1428;
+  color: #fff;
+}
+.lxsite .evl .h2 {
+  color: #fff;
+}
+.lxsite .evl .kicker {
+  color: #e0b04a;
+}
+.lxsite .lev-list {
+  display: grid;
+  gap: 18px;
+}
+.lxsite .lev-card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 28px;
+  align-items: center;
+  padding: 26px 30px;
+  border-radius: 22px;
+  background: linear-gradient(
+    160deg,
+    rgba(42, 22, 80, 0.7),
+    rgba(14, 26, 51, 0.9)
+  );
+  border: 1px solid rgba(246, 217, 139, 0.25);
+  animation: lx-levIn 0.6s both;
+}
+@keyframes lx-levIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.lxsite .lev-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 100px;
+  border-radius: 18px;
+  background: rgba(224, 176, 74, 0.12);
+  border: 1px solid rgba(224, 176, 74, 0.4);
+  color: #f7e2a6;
+  line-height: 1;
+}
+.lxsite .lev-date b {
+  font:
+    400 38px/1 "DM Serif Display",
+    serif;
+}
+.lxsite .lev-date span {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+.lxsite .lev-date i {
+  font-style: normal;
+  font-size: 11.5px;
+  opacity: 0.75;
+  margin-top: 4px;
+}
+.lxsite .lev-date .tbd {
+  margin: 0;
+  font-size: 15px;
+}
+.lxsite .lev-fmt {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d6b9f6;
+  border: 1px solid rgba(168, 87, 201, 0.45);
+  background: rgba(168, 87, 201, 0.1);
+}
+.lxsite .lev-body h3 {
+  font:
+    400 clamp(24px, 2.2vw, 32px)/1.15 "DM Serif Display",
+    serif;
+  margin: 10px 0 6px;
+  color: #fff;
+}
+.lxsite .lev-meta {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f7e2a6;
+}
+.lxsite .lev-desc,
+.lxsite .lev-aud {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.78);
+}
+.lxsite .lev-aud b {
+  color: #fff;
+}
+.lxsite .lev-act {
+  white-space: nowrap;
+}
+.lxsite .lev-closed {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+@media (max-width: 760px) {
+  .lxsite .lev-card {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 22px;
+  }
+  .lxsite .lev-date {
+    flex-direction: row;
+    gap: 10px;
+    width: auto;
+    height: auto;
+    padding: 10px 16px;
+    justify-self: start;
+  }
+  .lxsite .lev-date span,
+  .lxsite .lev-date i {
+    margin: 0;
+  }
+  .lxsite .lev-act .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

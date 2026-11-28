@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, useParams } from "react-router-dom";
+import LiveEvents from "./LiveEvents";
 import HtmlView from "./HtmlView";
 import {
   advisoryViews,
@@ -18,7 +19,10 @@ const InsightsView = lazy(() => import("./InsightsView"));
 export const HomePage = () => <HtmlView view={homeView} />;
 
 export const StaticPage = ({ name }: { name: keyof typeof staticViews }) => (
-  <HtmlView key={name} view={staticViews[name]} />
+  <>
+    <HtmlView key={name} view={staticViews[name]} />
+    {name === "events" && <LiveEvents />}
+  </>
 );
 
 export function SectorPage() {
