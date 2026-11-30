@@ -13818,3 +13818,75 @@ html.lx-menu-open {
   cursor: default;
   opacity: 0.8;
 }
+
+/* Industries panel on phones/tablets: let the card grow with its text so
+   long titles, paragraphs and the five module chips are never cut off at the
+   top (the panel used to be a fixed height with the text pinned to the
+   bottom). The photo stays as the background of the card. */
+@media (max-width: 1000px) {
+  .lxsite .ipanel {
+    min-height: 0;
+  }
+  .lxsite .ip.on {
+    position: relative;
+    inset: auto;
+    min-height: 440px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .lxsite .ip.on .ip-txt {
+    position: relative;
+    padding: 170px 28px 30px;
+  }
+}
+@media (max-width: 520px) {
+  .lxsite .ip.on .ip-txt {
+    padding: 150px 20px 24px;
+  }
+  .lxsite .ip-txt h3 {
+    font-size: 28px;
+  }
+  .lxsite .ip-txt p {
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+  .lxsite .ip-chips span {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  /* the text now sits over the whole photo, so darken it for legibility */
+  .lxsite .ip-shade {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(10, 20, 40, 0.2) 0%,
+        rgba(10, 20, 40, 0.72) 32%,
+        rgba(8, 14, 30, 0.96) 100%
+      ),
+      linear-gradient(90deg, rgba(91, 42, 158, 0.25), transparent 50%);
+  }
+}
+
+/* GRC Health Score card on phones: the stage used to be a fixed square with
+   the card centred inside it, but on a narrow screen the card is taller than
+   the square, so it spilled over the "GRC Health Score" panel and the
+   "Assess your health" button above it. Let the stage grow with the card. */
+@media (max-width: 760px) {
+  .lxsite .hs-stage {
+    aspect-ratio: auto;
+    max-width: 440px;
+    padding: 18px 6px;
+  }
+  .lxsite .hs-stage .card {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    animation: none;
+  }
+}

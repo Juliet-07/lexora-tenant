@@ -15,13 +15,30 @@ import {
 import { ViewSwitcher } from "./ViewSwitcher";
 import { WorkTimer } from "@/components/crm/WorkTimer";
 import { useBaseCurrency } from "@/hooks/use-base-currency";
+import { useModule } from "@/contexts/ModuleContext";
+import { navTitleForPath } from "./AppSidebar";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
 interface AppLayoutProps {
   children: React.ReactNode;
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, viewMode } = useAuth();
+  const { currentModule } = useModule();
+  const { pathname } = useLocation();
+
+  // Browser tab: the module (or Employee Workspace) and the page — otherwise
+  // the tab keeps whatever title the sign-in page set.
+  useEffect(() => {
+    const where =
+      viewMode === "employee"
+        ? "Employee Workspace"
+        : (currentModule?.shortName ?? "Lexora");
+    document.title = `${where} \u00b7 ${navTitleForPath(pathname)} | Lexora Africa`;
+  }, [viewMode, currentModule?.shortName, pathname]);
+
   const hierarchyRole = user?.hierarchyRole ?? null;
   // Load the account's base currency before any page renders, so every form
   // and list starts from it instead of assuming USD. If it cannot be loaded

@@ -461,6 +461,33 @@ const NAV_BY_MODULE: Record<string, NavItem[]> = {
 NAV_BY_MODULE["kyc/aml"] = NAV_BY_MODULE["kyc_aml"];
 NAV_BY_MODULE["hr"] = NAV_BY_MODULE["hr_pm"];
 
+// Page name for the browser tab: the sidebar label of the route being viewed
+// (exact match first, else the longest matching parent), falling back to a
+// readable version of the last path segment.
+const NAV_TITLES: { url: string; title: string }[] = [];
+for (const items of Object.values(NAV_BY_MODULE))
+  for (const it of items) {
+    if (it.url) NAV_TITLES.push({ url: it.url, title: it.title });
+    for (const c of it.children ?? [])
+      NAV_TITLES.push({ url: c.url, title: c.title });
+  }
+export function navTitleForPath(pathname: string): string {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const exact = NAV_TITLES.find((n) => n.url === path);
+  if (exact) return exact.title;
+  const parent = NAV_TITLES.filter(
+    (n) => n.url !== "/" && path.startsWith(n.url + "/"),
+  ).sort((a, b) => b.url.length - a.url.length)[0];
+  if (parent) return parent.title;
+  const seg = path
+    .split("/")
+    .filter((s) => s && !/^[0-9a-f]{24}$/i.test(s) && !/^\d+$/.test(s))
+    .pop();
+  return seg
+    ? seg.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+    : "Dashboard";
+}
+
 export function AppSidebar() {
   const { state } = useSidebar();
   const { pathname } = useLocation();
