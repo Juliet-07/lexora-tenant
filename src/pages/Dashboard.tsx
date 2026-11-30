@@ -505,7 +505,7 @@ export default function Dashboard() {
       </div>
 
       {/* Team overview — admin only */}
-      {isAdmin && team ? (
+      {/* {isAdmin && team ? (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Team composition</CardTitle>
@@ -580,7 +580,7 @@ export default function Dashboard() {
             ))}
           </CardContent>
         </Card>
-      )}
+      )} */}
     </div>
   );
 }
