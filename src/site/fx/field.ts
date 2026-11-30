@@ -1,4 +1,11 @@
-import { $, Cleanup, listen, prefersReducedMotion, trackVisible } from "./core";
+import {
+  $,
+  Cleanup,
+  canvasDpr,
+  listen,
+  prefersReducedMotion,
+  trackVisible,
+} from "./core";
 
 // Connected-dots constellation. Violet / lavender / gold only: the PO's
 // original fuchsia channel is replaced by a softer orchid.
@@ -21,7 +28,7 @@ export function initField(
   const ctx = cv.getContext("2d");
   if (!ctx) return () => {};
   const reduced = prefersReducedMotion();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = canvasDpr();
   const pts: P[] = [];
   let W = 0;
   let H = 0;
@@ -35,7 +42,9 @@ export function initField(
     cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!pts.length) {
-      for (let i = 0; i < count; i++) {
+      // fewer dots on phones/tablets: the line-joining pass is O(n²)
+      const n = window.innerWidth < 1100 ? Math.round(count * 0.6) : count;
+      for (let i = 0; i < n; i++) {
         pts.push({
           x: Math.random() * W,
           y: Math.random() * H,

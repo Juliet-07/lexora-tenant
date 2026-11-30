@@ -5,9 +5,11 @@ import {
   combine,
   countTo,
   everyWhileVisible,
+  finePointer,
   listen,
   loop,
   once,
+  pauseOffscreen,
   prefersReducedMotion,
   trackVisible,
 } from "./core";
@@ -165,7 +167,7 @@ function initCounters(root: HTMLElement): Cleanup {
 // pointer effects
 // --------------------------------------------------------------------------
 function initTilt(root: HTMLElement): Cleanup {
-  if (reduce()) return () => {};
+  if (reduce() || !finePointer()) return () => {};
   const offs: Cleanup[] = [];
   const pricing = !!$(root, "#plans");
   const rx = pricing ? 6 : 8;
@@ -187,7 +189,7 @@ function initTilt(root: HTMLElement): Cleanup {
 }
 
 function initMagnet(root: HTMLElement): Cleanup {
-  if (reduce()) return () => {};
+  if (reduce() || !finePointer()) return () => {};
   const offs: Cleanup[] = [];
   $$(root, ".magnet").forEach((b) => {
     offs.push(
@@ -206,7 +208,7 @@ function initMagnet(root: HTMLElement): Cleanup {
 function initHeroParallax(root: HTMLElement): Cleanup {
   const hero = $(root, ".hero");
   const paras = $$(root, ".para");
-  if (!hero || !paras.length || reduce()) return () => {};
+  if (!hero || !paras.length || reduce() || !finePointer()) return () => {};
   return listen(hero, "mousemove", (e: MouseEvent) => {
     const r = hero.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;
@@ -1005,8 +1007,18 @@ function initStaticInsights(root: HTMLElement): Cleanup {
 // --------------------------------------------------------------------------
 // entry point
 // --------------------------------------------------------------------------
+// Sections (and the shared call-to-action band and footer) whose looping CSS
+// animations are paused while they are off screen.
+function initPause(root: HTMLElement): Cleanup {
+  const shared = Array.from(
+    document.querySelectorAll(".lxsite #footer, .lxsite .cta"),
+  );
+  return pauseOffscreen([...$$(root, "section, header, footer"), ...shared]);
+}
+
 export function initView(root: HTMLElement, ctx: ViewCtx): Cleanup {
   return combine([
+    initPause(root),
     initReveal(root),
     initCounters(root),
     initTilt(root),

@@ -1,4 +1,10 @@
-import { Cleanup, listen, prefersReducedMotion, trackVisible } from "./core";
+import {
+  Cleanup,
+  canvasDpr,
+  listen,
+  prefersReducedMotion,
+  trackVisible,
+} from "./core";
 
 // The hero globe: a canvas-rendered, lit sphere made of real land points
 // (Africa highlighted in bronze/gold), flowing arcs between African hubs,
@@ -88,7 +94,7 @@ export function initGlobe(cv: HTMLCanvasElement): Cleanup {
   const ctx = cv.getContext("2d");
   if (!ctx) return () => {};
   const reduce = prefersReducedMotion();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = canvasDpr();
   let W = 0;
   let H = 0;
   let R = 0;

@@ -13890,3 +13890,105 @@ html.lx-menu-open {
     animation: none;
   }
 }
+
+/* =====================================================================
+   CALM MOTION
+   The site loops a lot of effects at once, which made it stutter on
+   tablets. This block keeps what gives the site its life (reveals, orbits,
+   floating cards, the globe, tickers, live dots) and removes the busy bits.
+   To bring any of these back, delete the matching rule.
+   ===================================================================== */
+
+/* 1 · Buttons and the call-to-action band stay still: no shifting
+       gradients and no light sweeping across them. */
+.lxsite .btn-gold,
+.lxsite .pbtn.gold,
+.lxsite .hub,
+.lxsite .gt2 .gt-next,
+.lxsite .btn-violet,
+.lxsite .pbtn.solid,
+.lxsite .cta,
+.lxsite .cta::before {
+  animation: none;
+}
+.lxsite .btn-gold,
+.lxsite .pbtn.gold,
+.lxsite .hub {
+  background-position: 40% 50%;
+}
+.lxsite .gt2 .gt-next,
+.lxsite .btn-violet,
+.lxsite .pbtn.solid {
+  background-position: 30% 50%;
+}
+.lxsite .cta {
+  background-position: 30% 50%;
+}
+/* light-sweep strips on buttons, icons and cards */
+.lxsite .lx-launch::before,
+.lxsite .brb-sheen,
+.lxsite .ft .fi::after,
+.lxsite .mc .fi::after,
+.lxsite .ac-ic::after,
+.lxsite .fp-sh,
+.lxsite .pp-sh,
+.lxsite .cov-sh {
+  display: none;
+}
+/* tags and chips no longer pulse a glow */
+.lxsite .ly,
+.lxsite .hv-tags span,
+.lxsite .creds span,
+.lxsite .ptags span {
+  animation: none;
+}
+/* the moving gradient behind the ticker strip */
+.lxsite .marquee {
+  animation: none;
+}
+
+/* 2 · The film-grain overlay covers the whole page, so animating it forces
+       the screen to repaint every few frames. Keep it still. */
+.lxsite .grain {
+  animation: none;
+}
+
+/* 3 · Anything that scrolls out of view stops animating (class set by
+       initPause in fx/view.ts) and resumes when it comes back. */
+.lxsite .lx-off,
+.lxsite .lx-off *,
+.lxsite .lx-off *::before,
+.lxsite .lx-off *::after {
+  animation-play-state: paused !important;
+}
+
+/* 4 · Phones and tablets: drop the effects that cost the most (large blurred
+       layers that animate, overlay grain, cursor glow, shifting gradient
+       text). Everything else keeps moving. */
+@media (hover: none), (max-width: 1100px) {
+  .lxsite .grain,
+  .lxsite .cursor-glow {
+    display: none;
+  }
+  .lxsite .kaleido,
+  .lxsite .cdoc,
+  .lxsite .inh-bg img,
+  .lxsite .gp-in span,
+  .lxsite .lens,
+  .lxsite .feat-glow,
+  .lxsite .vglow,
+  .lxsite .gt-frame::after,
+  .lxsite .aurora,
+  .lxsite .atmo,
+  .lxsite .hue.h1,
+  .lxsite .hue.h2,
+  .lxsite .hue.h3,
+  .lxsite .hue2.a,
+  .lxsite .hue2.b,
+  .lxsite .sk-sky,
+  .lxsite .fp-bg,
+  .lxsite .shine,
+  .lxsite .africa-word {
+    animation: none;
+  }
+}

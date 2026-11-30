@@ -151,3 +151,40 @@ export const $$ = <T extends Element = HTMLElement>(
   root: ParentNode,
   sel: string,
 ) => Array.from(root.querySelectorAll<T>(sel));
+
+/** A mouse/trackpad is the main pointer (not a phone or tablet). */
+export const finePointer = () =>
+  typeof matchMedia === "function" &&
+  matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/** Canvas pixel ratio: capped lower on touch screens, where it costs most. */
+export const canvasDpr = () =>
+  Math.min(
+    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
+      ? 1.5
+      : 2,
+    window.devicePixelRatio || 1,
+  );
+
+/**
+ * Pause CSS animations in sections that are off screen. The site has a lot of
+ * looping effects; running all of them at once is what makes tablets stutter,
+ * and nobody can see the ones that are out of view anyway. A section gets the
+ * `lx-off` class while it is more than ~200px off screen (see site.css).
+ */
+export function pauseOffscreen(els: Element[]): Cleanup {
+  if (!els.length || typeof IntersectionObserver === "undefined")
+    return () => {};
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        e.target.classList.toggle("lx-off", !e.isIntersecting);
+    },
+    { rootMargin: "200px 0px" },
+  );
+  els.forEach((el) => io.observe(el));
+  return () => {
+    io.disconnect();
+    els.forEach((el) => el.classList.remove("lx-off"));
+  };
+}

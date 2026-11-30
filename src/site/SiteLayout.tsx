@@ -13,7 +13,7 @@ import {
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { prefersReducedMotion } from "./fx/core";
+import { finePointer, prefersReducedMotion } from "./fx/core";
 import { runIntro } from "./fx/intro";
 import { initView } from "./fx/view";
 import { viewForPath } from "./siteViews";
@@ -397,20 +397,27 @@ export default function SiteLayout() {
     let my = window.innerHeight / 2;
     let gx = mx;
     let gy = my;
-    const onMove = (e: MouseEvent) => {
-      mx = e.clientX;
-      my = e.clientY;
-    };
-    if (!prefersReducedMotion()) {
-      window.addEventListener("mousemove", onMove);
+    let onMove = (_e: MouseEvent) => {};
+    // The soft cursor glow only makes sense with a mouse. On phones and
+    // tablets it used to run a frame loop forever for nothing, and even with a
+    // mouse it now stops once the glow has caught up with the pointer.
+    if (!prefersReducedMotion() && finePointer()) {
       const loop = () => {
         gx += (mx - gx) * 0.12;
         gy += (my - gy) * 0.12;
         if (glowRef.current)
           glowRef.current.style.transform = `translate(${gx}px,${gy}px)`;
-        raf = requestAnimationFrame(loop);
+        raf =
+          Math.abs(mx - gx) < 0.5 && Math.abs(my - gy) < 0.5
+            ? 0
+            : requestAnimationFrame(loop);
       };
-      raf = requestAnimationFrame(loop);
+      onMove = (e: MouseEvent) => {
+        mx = e.clientX;
+        my = e.clientY;
+        if (!raf) raf = requestAnimationFrame(loop);
+      };
+      window.addEventListener("mousemove", onMove);
     }
     return () => {
       window.removeEventListener("scroll", onScroll);
