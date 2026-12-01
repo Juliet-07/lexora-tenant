@@ -13992,3 +13992,96 @@ html.lx-menu-open {
     animation: none;
   }
 }
+
+/* ============================================================
+   PHONE FIXES: sector visuals (risk radar, conveyor gates, kanban)
+   Labels were sized for desktop and ran into each other or off the
+   edge once the visual shrank to phone width.
+   ============================================================ */
+@media (max-width: 640px) {
+  /* Risk radar: stack the level under the name so each tag is narrow
+     enough to stay inside the disc. */
+  .lxsite .rb i {
+    width: 12px;
+    height: 12px;
+  }
+  .lxsite .rb span {
+    left: 16px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .lxsite .rb span em {
+    display: block;
+    margin: 1px 0 0;
+    font-size: 9px;
+  }
+
+  /* Manufacturing conveyor: four gates share about 300px, so give each
+     a narrow arch and let the label wrap instead of overlapping. */
+  .lxsite .cvy {
+    height: 380px;
+  }
+  .lxsite .cv-gates {
+    top: 56px;
+  }
+  .lxsite .cg {
+    width: 64px;
+  }
+  .lxsite .cg-l {
+    width: 100%;
+    font-size: 9px;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    min-height: 22px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .lxsite .cg-arch {
+    width: 54px;
+    height: 150px;
+    border-radius: 27px 27px 0 0;
+  }
+  .lxsite .cg-ok {
+    width: 18px;
+    height: 18px;
+    background-size: 13px, auto;
+    right: 0;
+    top: 34px;
+  }
+
+  /* Kanban: four narrow columns, so tighter headings that wrap cleanly. */
+  .lxsite .kbv {
+    padding: 18px 14px;
+  }
+  .lxsite .kb-board {
+    gap: 6px;
+  }
+  .lxsite .kc {
+    padding: 9px 5px;
+    min-width: 0;
+  }
+  .lxsite .kc-h {
+    display: block;
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .lxsite .kb-cards {
+    inset: 48px 0 0 0;
+  }
+  .lxsite .kcard {
+    padding: 8px 6px;
+  }
+  .lxsite .kcard i {
+    width: 40%;
+  }
+}
