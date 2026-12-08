@@ -56,6 +56,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 import {
   fetchMyDisputeCases,
   fetchDisputesAgainstMe,
@@ -1628,7 +1629,8 @@ function LogDisputeDialog({
 export default function MyDisputes() {
   const { user } = useAuth();
   const hierarchyRole = user?.hierarchyRole ?? "regular";
-  const isHoD = hierarchyRole === "head_of_department";
+  // A Manager acting as Head of Department counts as one.
+  const isHoD = isHeadOfDepartment(user);
   const queryClient = useQueryClient();
   const [logOpen, setLogOpen] = useState(false);
   const [tab, setTab] = useState<"filed" | "against" | "department">("filed");

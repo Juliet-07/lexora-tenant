@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -210,6 +211,7 @@ export default function HREmployees() {
     allowances: [],
     reportsToManagerId: undefined,
     hierarchyRole: "regular",
+    actsAsHod: false,
     staffRoles: [],
   };
   const [empForm, setEmpForm] = useState<CreateEmployeeDto>(EMPTY_EMP);
@@ -258,6 +260,7 @@ export default function HREmployees() {
       locationId,
       employmentType: emp.employmentType ?? "full_time",
       hierarchyRole: emp.hierarchyRole ?? "regular",
+      actsAsHod: !!emp.actsAsHod,
       reportsToManagerId,
       startDate: emp.startDate
         ? emp.startDate.slice(0, 10)
@@ -983,16 +986,30 @@ export default function HREmployees() {
                                 {t.headOfDepartment.firstName}{" "}
                                 {t.headOfDepartment.lastName}
                               </span>
+                              {t.headOfDepartment.actsAsHod && (
+                                <Badge
+                                  variant="outline"
+                                  className="ml-1 text-[10px] px-1.5 py-0"
+                                  title="A Manager acting as Head of Department — this team has no separate HOD. To change it, edit that manager."
+                                >
+                                  Manager · acting
+                                </Badge>
+                              )}
                             </p>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => setReplacingHodForTeam(t)}
-                            >
-                              <ArrowRightLeft className="h-3 w-3 mr-1" />{" "}
-                              Replace
-                            </Button>
+                            {/* Replacing promotes a Manager over a real HoD;
+                                an acting HoD is changed by editing the
+                                manager instead. */}
+                            {!t.headOfDepartment.actsAsHod && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-xs"
+                                onClick={() => setReplacingHodForTeam(t)}
+                              >
+                                <ArrowRightLeft className="h-3 w-3 mr-1" />{" "}
+                                Replace
+                              </Button>
+                            )}
                           </div>
                         ) : (
                           <p className="text-xs mt-2 text-warning">
@@ -1376,6 +1393,8 @@ export default function HREmployees() {
                     setEmpForm((f) => ({
                       ...f,
                       hierarchyRole: v,
+                      // Only a Manager can act as HOD.
+                      actsAsHod: v === "manager" ? f.actsAsHod : false,
                     }))
                   }
                 >
@@ -1396,6 +1415,38 @@ export default function HREmployees() {
             )}
             {empForm.employmentType === "full_time" &&
               !isEditingOwner &&
+              empForm.hierarchyRole === "manager" && (
+                <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="acts-as-hod" className="text-sm">
+                      Acts as Head of Department
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Turn on when this team has no separate Head of Department.
+                      This manager then heads the team, reports straight to the
+                      organisation, and is treated as the HOD in disputes,
+                      reviews, projects and approvals.
+                    </p>
+                  </div>
+                  <Switch
+                    id="acts-as-hod"
+                    checked={!!empForm.actsAsHod}
+                    onCheckedChange={(on) =>
+                      setEmpForm((f) => ({
+                        ...f,
+                        actsAsHod: on,
+                        // An acting HOD reports to no one.
+                        reportsToManagerId: on
+                          ? undefined
+                          : f.reportsToManagerId,
+                      }))
+                    }
+                  />
+                </div>
+              )}
+            {empForm.employmentType === "full_time" &&
+              !isEditingOwner &&
+              !empForm.actsAsHod &&
               (empForm.hierarchyRole === "regular" ||
                 empForm.hierarchyRole === "manager") && (
                 <div className="space-y-1">
@@ -1424,13 +1475,16 @@ export default function HREmployees() {
                       {managerOptionsForSelectedTeam.length === 0 ? (
                         <div className="px-2 py-1.5 text-xs text-muted-foreground">
                           {empForm.hierarchyRole === "manager"
-                            ? "No Head of Department in this team yet."
+                            ? "No Head of Department in this team yet — turn on “Acts as Head of Department” above if this manager heads the team."
                             : "No Managers in this team yet."}
                         </div>
                       ) : (
                         managerOptionsForSelectedTeam.map((e) => (
                           <SelectItem key={e._id} value={e._id}>
                             {e.firstName} {e.lastName}
+                            {e.hierarchyRole === "manager" && e.actsAsHod
+                              ? " (acting HOD)"
+                              : ""}
                           </SelectItem>
                         ))
                       )}
@@ -1802,6 +1856,7 @@ export default function HREmployees() {
                 (!isEditingOwner && !empForm.teamId) ||
                 (!isEditingOwner && !empForm.locationId) ||
                 (!isEditingOwner &&
+                  !empForm.actsAsHod &&
                   (empForm.hierarchyRole === "regular" ||
                     empForm.hierarchyRole === "manager") &&
                   !empForm.reportsToManagerId) ||

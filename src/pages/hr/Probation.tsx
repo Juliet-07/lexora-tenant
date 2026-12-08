@@ -64,15 +64,13 @@ import {
   type ProbationStage,
   type ProbationOutcome,
 } from "@/lib/hr/hr-probation-api";
-import {
-  fetchEmployeesByHierarchyRole,
-  type Employee,
-} from "@/lib/hr/hr-api";
+import { fetchEmployeesByHierarchyRole, type Employee } from "@/lib/hr/hr-api";
 import {
   ManagerProbationSheet,
   ProbationRunnerPanel,
 } from "@/components/hr/ManagerProbationSheet";
 import { Briefcase, ClipboardCheck } from "lucide-react";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 
 const STAGE_LABELS: Record<string, string> = {
   onboarding: "Onboarding",
@@ -159,12 +157,10 @@ export default function HRProbation() {
     queryFn: () => fetchEmployeesByHierarchyRole("head_of_department"),
   });
   const hodIds = new Set(hods.map((e) => e._id));
-  const hodProbationItems = items.filter(
-    ({ employee }) =>
-      employee &&
-      (employee as any).hierarchyRole === "head_of_department"
-        ? true
-        : employee
+  const hodProbationItems = items.filter(({ employee }) =>
+    employee && isHeadOfDepartment(employee as any)
+      ? true
+      : employee
         ? hodIds.has(employee._id)
         : false,
   );
@@ -486,7 +482,7 @@ function ProbationDetail({
   const finalDecision = stages.find((s) => s.type === "final_decision");
   const canDecide =
     month3?.status === "completed" && finalDecision?.status !== "completed";
-  const isHod = employee?.hierarchyRole === "head_of_department";
+  const isHod = isHeadOfDepartment(employee);
 
   return (
     <>

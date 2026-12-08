@@ -21,9 +21,14 @@ import MyCases from "@/pages/hr/employee/MyCases";
 import MyNotice from "@/pages/hr/employee/MyNotice";
 import MyAnnouncements from "@/pages/hr/employee/MyAnnouncements";
 import MyFinance from "@/pages/hr/employee/MyFinance";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 
 /** Self-service routes available only to employee. */
-export const employeeRoutes = ({ isAdmin, hierarchyRole }: RouteContext) => {
+export const employeeRoutes = ({
+  isAdmin,
+  hierarchyRole,
+  actsAsHod,
+}: RouteContext) => {
   if (isAdmin) return [];
   const routes = [
     <Route
@@ -119,7 +124,8 @@ export const employeeRoutes = ({ isAdmin, hierarchyRole }: RouteContext) => {
     );
   }
 
-  if (hierarchyRole === "head_of_department") {
+  // A Manager acting as Head of Department gets the department view too.
+  if (isHeadOfDepartment({ hierarchyRole, actsAsHod })) {
     routes.push(
       <Route
         key="my-department"

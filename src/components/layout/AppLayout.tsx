@@ -20,6 +20,7 @@ import { useModule } from "@/contexts/ModuleContext";
 import { navTitleForPath } from "./AppSidebar";
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { hierarchyLabel } from "@/lib/hr/hierarchy";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -40,7 +41,6 @@ export function AppLayout({ children }: AppLayoutProps) {
     document.title = `${where} \u00b7 ${navTitleForPath(pathname)} | Lexora Africa`;
   }, [viewMode, currentModule?.shortName, pathname]);
 
-  const hierarchyRole = user?.hierarchyRole ?? null;
   // Load the account's base currency before any page renders, so every form
   // and list starts from it instead of assuming USD. If it cannot be loaded
   // the pages still open (USD fallback).
@@ -68,13 +68,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <ViewSwitcher />
               {!isAdmin && <OnboardingProgressPill />}
               <Badge variant="outline" className="text-xs">
-                {isAdmin
-                  ? "Admin"
-                  : hierarchyRole === "head_of_department"
-                    ? "HOD"
-                    : hierarchyRole === "manager"
-                      ? "Manager"
-                      : "Team Member"}
+                {isAdmin ? "Admin" : hierarchyLabel(user)}
               </Badge>
               <NotificationBell />
               <div className="flex items-center gap-2">

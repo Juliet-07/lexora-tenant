@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 import {
   Sidebar,
   SidebarContent,
@@ -599,8 +600,16 @@ export function AppSidebar() {
                   (item) =>
                     !item.requiresRole ||
                     (Array.isArray(item.requiresRole)
-                      ? item.requiresRole.includes(user?.hierarchyRole ?? "")
-                      : item.requiresRole === user?.hierarchyRole),
+                      ? item.requiresRole
+                      : [item.requiresRole]
+                    ).some(
+                      (r) =>
+                        r === user?.hierarchyRole ||
+                        // A Manager acting as Head of Department sees
+                        // everything a Head of Department does.
+                        (r === "head_of_department" &&
+                          isHeadOfDepartment(user)),
+                    ),
                 ).map((item) => {
                   if (item.children && item.children.length > 0) {
                     const isBranchActive = item.children.some((c) =>

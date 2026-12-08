@@ -256,6 +256,8 @@ export interface PerformanceReview {
   managerSignedBy: string | null;
   createdAt: string;
   subjectHierarchyRole: "regular" | "manager" | "head_of_department" | null;
+  /** True when the subject is a Manager acting as Head of Department. */
+  subjectActsAsHod?: boolean;
   employeeEmploymentStatus?:
     | "active"
     | "on_leave"

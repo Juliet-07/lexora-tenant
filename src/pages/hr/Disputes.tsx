@@ -35,6 +35,7 @@ import {
   Check,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 import {
   Popover,
   PopoverContent,
@@ -981,9 +982,9 @@ function DisputeDetailSheet({
           </div>
         )}
         {!locked &&
-          (dispute.complainant?.hierarchyRole === "head_of_department" ||
-            (dispute.respondents ?? []).some(
-              (r: any) => r.hierarchyRole === "head_of_department",
+          (isHeadOfDepartment(dispute.complainant) ||
+            (dispute.respondents ?? []).some((r: any) =>
+              isHeadOfDepartment(r),
             )) && (
             <div className="rounded-md border border-info/30 bg-info/10 text-info text-xs p-3 mb-4">
               A Head of Department is a party to this case, so it is handled

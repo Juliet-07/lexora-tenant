@@ -73,6 +73,7 @@ import { PerformancePoliciesPanel } from "@/components/hr/PerformancePoliciesPan
 import { TenantHoDReviewsPanel } from "@/components/hr/TenantHoDReviewsPanel";
 import { TenantAllReviewsPanel } from "@/components/hr/TenantAllReviewsPanel";
 import { FileText, Crown, ListChecks } from "lucide-react";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 
 const CYCLE_STATUS_TONE: Record<string, string> = {
   draft: "bg-warning/10 text-warning border-warning/20",
@@ -638,8 +639,12 @@ export default function HRPerformance() {
                   ) : (
                     <div className="space-y-1.5">
                       {(cycleDetail?.reviews ?? []).map((r) => {
-                        const isHodReview =
-                          r.subjectHierarchyRole === "head_of_department";
+                        // A Manager acting as Head of Department is reviewed
+                        // by the organisation, like a real Head of Department.
+                        const isHodReview = isHeadOfDepartment({
+                          hierarchyRole: r.subjectHierarchyRole,
+                          actsAsHod: r.subjectActsAsHod,
+                        });
                         return (
                           <div
                             key={r._id}

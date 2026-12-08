@@ -80,6 +80,8 @@ export interface HrTeam {
     firstName: string;
     lastName: string;
     jobTitle: string;
+    /** True when this is a Manager standing in as the Head of Department. */
+    actsAsHod?: boolean;
   } | null;
   memberCount: number;
   isActive: boolean;
@@ -258,6 +260,8 @@ export interface Employee {
   employeeNumber: string;
   jobTitle: string;
   hierarchyRole: "regular" | "manager" | "head_of_department" | "owner";
+  /** A Manager who also acts as their team's Head of Department. */
+  actsAsHod?: boolean;
   reportsToManagerId:
     | string
     | { _id: string; firstName: string; lastName: string }
@@ -360,6 +364,8 @@ export interface CreateEmployeeDto {
   allowances?: EmployeeAllowanceInput[];
   roleLevel?: RoleLevel;
   hierarchyRole: string;
+  /** Manager only: also acts as the team's Head of Department. */
+  actsAsHod?: boolean;
   reportsToManagerId?: string | null;
   staffRoles: string[];
 }
@@ -443,6 +449,7 @@ export interface DepartmentTreeReport {
   employmentStatus?: EmploymentStatus;
   probationEndDate?: string | null;
   hierarchyRole?: "regular" | "manager" | "head_of_department" | "owner";
+  actsAsHod?: boolean;
 }
 
 export interface DepartmentTreeManager extends DepartmentTreeReport {

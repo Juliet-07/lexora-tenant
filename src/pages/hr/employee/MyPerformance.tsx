@@ -55,6 +55,7 @@ import {
   type ScoredReviewResponse,
 } from "@/lib/hr/hr-performance-api";
 import { fetchMyProbation } from "@/lib/hr/hr-probation-api";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 
 const STATUS_TONE: Record<string, string> = {
   employee_in_progress: "bg-info/10 text-info border-info/20",
@@ -81,7 +82,9 @@ const RATING_BAND_TONE: Record<string, string> = {
 export default function MyPerformance() {
   const { user } = useAuth();
   const isManager = user?.hierarchyRole === "manager";
-  const isHoD = user?.hierarchyRole === "head_of_department";
+  // A Manager acting as Head of Department is reviewed by the organisation
+  // and sees the department views, like a Head of Department.
+  const isHoD = isHeadOfDepartment(user);
 
   const { data: probation, isLoading: probationLoading } = useQuery({
     queryKey: ["my-probation"],

@@ -62,6 +62,7 @@ import {
   ListTodo,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
 import {
   Employee,
   HrTeam,
@@ -241,7 +242,7 @@ const locName = (e: Employee) =>
 const managerName = (e: Employee) =>
   typeof e.reportsToManagerId === "object" && e.reportsToManagerId !== null
     ? `${e.reportsToManagerId.firstName} ${e.reportsToManagerId.lastName}`
-    : e.hierarchyRole === "head_of_department"
+    : isHeadOfDepartment(e)
       ? "Tenant (top of chain)"
       : "Unassigned";
 

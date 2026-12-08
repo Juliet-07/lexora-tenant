@@ -215,6 +215,7 @@ export function AppRoutes() {
   const ctx = {
     isAdmin,
     hierarchyRole: user?.hierarchyRole ?? null,
+    actsAsHod: user?.actsAsHod ?? false,
     accessibleModules: user?.accessibleModules ?? [],
   };
 

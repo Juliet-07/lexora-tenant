@@ -24,6 +24,8 @@ export interface AuthUser {
   businessName: string;
   mustChangePassword: boolean;
   hierarchyRole: "regular" | "manager" | "head_of_department" | "owner" | null;
+  /** A Manager who also acts as their team's Head of Department. */
+  actsAsHod: boolean;
   hasAdminAccess: boolean;
   accessibleModules: string[];
   /** Profile picture path (/uploads/avatars/...), null when none. */
@@ -63,6 +65,7 @@ function mapUser(
   raw: any,
   hierarchyRole?: string,
   accessibleModules?: string[],
+  actsAsHod?: boolean,
 ): AuthUser {
   const roles = raw.roles ?? [];
   return {
@@ -77,6 +80,7 @@ function mapUser(
     businessName: raw.tenantProfile?.businessName ?? "",
     mustChangePassword: raw.mustChangePassword ?? false,
     hierarchyRole: (hierarchyRole as AuthUser["hierarchyRole"]) ?? null,
+    actsAsHod: !!actsAsHod,
     hasAdminAccess: deriveHasAdminAccess(raw.userType, roles),
     accessibleModules: accessibleModules ?? [],
     avatarUrl: raw.avatarUrl ?? null,
@@ -140,12 +144,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: rawUser,
         tokens,
         hierarchyRole,
+        actsAsHod,
         accessibleModules,
       } = res.data.data;
 
       localStorage.setItem("tenantToken", tokens.accessToken);
 
-      const mapped = mapUser(rawUser, hierarchyRole, accessibleModules);
+      const mapped = mapUser(
+        rawUser,
+        hierarchyRole,
+        accessibleModules,
+        actsAsHod,
+      );
       localStorage.setItem("tenantUser", JSON.stringify(mapped));
       setUser(mapped);
       setViewMode("admin"); // always land in admin view on fresh login
