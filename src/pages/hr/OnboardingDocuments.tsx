@@ -99,10 +99,6 @@ export default function OnboardingDocumentsTab() {
       toast.error("PDF files only.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("PDF must be under 10MB.");
-      return;
-    }
     setForm((f) => ({ ...f, file }));
   };
 

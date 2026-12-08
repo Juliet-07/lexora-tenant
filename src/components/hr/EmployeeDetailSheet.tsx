@@ -3,7 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { resolveFileUrl } from "@/lib/files";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -531,6 +532,11 @@ export function EmployeeDetailSheet({ employee, onClose }: Props) {
           <SheetHeader>
             <div className="flex items-start gap-4">
               <Avatar className="h-16 w-16 ring-4 ring-white/20">
+                <AvatarImage
+                  src={resolveFileUrl(emp.avatarUrl)}
+                  alt=""
+                  className="object-cover"
+                />
                 <AvatarFallback className="bg-white/10 text-white text-lg font-semibold">
                   {initials}
                 </AvatarFallback>

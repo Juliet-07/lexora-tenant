@@ -250,7 +250,7 @@ export function DepositDialog({
             files={files}
             onChange={setFiles}
             label="Attach the bank statement extract, wire confirmation or source-of-funds evidence"
-            hint="PDF, JPG, PNG up to 10MB each"
+            hint="PDF, JPG, PNG"
           />
           <Field label="Internal notes">
             <Textarea

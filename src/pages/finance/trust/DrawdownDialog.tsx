@@ -636,7 +636,7 @@ export function DrawdownDialog({
             files={files}
             onChange={setFiles}
             label="Attach the invoice, receipt, engagement letter or third-party bill"
-            hint={`PDF, JPG, PNG up to 10MB each${
+            hint={`PDF, JPG, PNG${
               f.type === "Third-party expense"
                 ? ". Required unless a bill is linked."
                 : ""

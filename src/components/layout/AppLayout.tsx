@@ -4,7 +4,8 @@ import { Search, LogOut } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { resolveFileUrl } from "@/lib/files";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { ModuleSwitcher } from "./ModuleSwitcher";
@@ -78,6 +79,11 @@ export function AppLayout({ children }: AppLayoutProps) {
               <NotificationBell />
               <div className="flex items-center gap-2">
                 <Avatar className="h-8 w-8">
+                  <AvatarImage
+                    src={resolveFileUrl(user?.avatarUrl)}
+                    alt=""
+                    className="object-cover"
+                  />
                   <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-white text-xs font-semibold">
                     {user
                       ? `${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}`

@@ -235,7 +235,7 @@ export function MovementDetailDialog({
               files={files}
               onChange={setFiles}
               label="Add supporting evidence"
-              hint="PDF, JPG, PNG up to 10MB each"
+              hint="PDF, JPG, PNG"
             />
             {files.length > 0 && (
               <Button

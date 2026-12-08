@@ -638,9 +638,6 @@ function UploadDocDialog({
               type="file"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Up to 50 MB.
-            </p>
           </div>
         </div>
         <DialogFooter>

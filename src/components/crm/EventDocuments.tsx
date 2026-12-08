@@ -41,7 +41,7 @@ export function EventDocumentsPanel({ event }: { event: CrmEvent }) {
         title: "Upload failed",
         description:
           err?.response?.data?.message ||
-          "Could not upload that file (PDF, PowerPoint, Word, Excel, CSV, ZIP, image or MP4 up to 30 MB).",
+          "Could not upload that file (PDF, PowerPoint, Word, Excel, CSV, ZIP, image or MP4).",
         variant: "destructive",
       }),
   });

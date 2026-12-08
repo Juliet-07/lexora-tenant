@@ -254,11 +254,6 @@ export function FilePicker({
           className="hidden"
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
-            const tooBig = picked.find((f) => f.size > 10 * 1024 * 1024);
-            if (tooBig) {
-              alert(`${tooBig.name} is larger than 10MB`);
-              return;
-            }
             onChange([...files, ...picked].slice(0, 8));
             e.target.value = "";
           }}

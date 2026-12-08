@@ -600,7 +600,7 @@ export function NoticeCompose({
             <span>
               <b className="text-foreground">Choose files</b> or drop them here
             </span>
-            <small>PDF, Word, Excel or image files, up to 10 MB each</small>
+            <small>PDF, Word, Excel or image files</small>
           </label>
           <input
             id="n-files"

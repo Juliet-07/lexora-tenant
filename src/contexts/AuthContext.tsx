@@ -26,12 +26,16 @@ export interface AuthUser {
   hierarchyRole: "regular" | "manager" | "head_of_department" | "owner" | null;
   hasAdminAccess: boolean;
   accessibleModules: string[];
+  /** Profile picture path (/uploads/avatars/...), null when none. */
+  avatarUrl?: string | null;
 }
 
 interface AuthContextType {
   user: AuthUser | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Keeps the header picture in step after an upload or removal. */
+  updateAvatar: (avatarUrl: string | null) => void;
   isAdmin: boolean;
   viewMode: ViewMode;
   switchView: (mode: ViewMode) => void;
@@ -75,6 +79,7 @@ function mapUser(
     hierarchyRole: (hierarchyRole as AuthUser["hierarchyRole"]) ?? null,
     hasAdminAccess: deriveHasAdminAccess(raw.userType, roles),
     accessibleModules: accessibleModules ?? [],
+    avatarUrl: raw.avatarUrl ?? null,
   };
 }
 
@@ -86,6 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [viewMode, setViewMode] = useState<ViewMode>("admin");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const updateAvatar = (avatarUrl: string | null) =>
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, avatarUrl };
+      localStorage.setItem("tenantUser", JSON.stringify(next));
+      return next;
+    });
 
   // ── Hydrate from localStorage on mount ───────────────────
   useEffect(() => {
@@ -101,6 +114,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ? "employee"
             : "admin",
         );
+        // Sessions started before profile pictures existed (or a picture
+        // changed on another device) pick up the current one here.
+        api
+          .get("/auth/me")
+          .then((res) => {
+            const url = (res.data?.data ?? res.data)?.avatarUrl ?? null;
+            if (url !== (parsed.avatarUrl ?? null)) updateAvatar(url);
+          })
+          .catch(() => {});
       } catch {
         localStorage.removeItem("tenantUser");
       }
@@ -157,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         login,
         logout,
+        updateAvatar,
         isAdmin: !!user?.hasAdminAccess && viewMode === "admin",
         viewMode,
         switchView,

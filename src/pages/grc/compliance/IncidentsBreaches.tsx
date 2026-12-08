@@ -1398,7 +1398,7 @@ function ReportDialog({
               }
             />
             <p className="text-[11px] text-muted-foreground mt-1">
-              PDF, Word, Excel, images. Max 10 MB per file.
+              PDF, Word, Excel, images.
             </p>
           </div>
         </div>

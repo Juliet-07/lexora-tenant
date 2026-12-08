@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import AvatarUploader from "@/components/AvatarUploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -368,11 +368,12 @@ export default function MyProfile() {
     <div className="space-y-6">
       <div className="bg-gradient-to-br from-primary to-secondary text-white rounded-xl p-6">
         <div className="flex items-start gap-4">
-          <Avatar className="h-20 w-20 ring-4 ring-white/20">
-            <AvatarFallback className="bg-white/10 text-white text-2xl font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
+          <AvatarUploader
+            src={profile.avatarUrl}
+            initials={initials}
+            className="ring-4 ring-white/20"
+            fallbackClassName="bg-white/10 text-white text-2xl font-semibold"
+          />
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-bold text-white">
               {profile.firstName} {profile.lastName}

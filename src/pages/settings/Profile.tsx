@@ -10,7 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import AvatarUploader from "@/components/AvatarUploader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save } from "lucide-react";
@@ -252,11 +252,10 @@ export default function ProfileTab() {
       {/* Avatar / name card */}
       <Card>
         <CardContent className="p-6 flex flex-col sm:flex-row items-center sm:items-start gap-4">
-          <Avatar className="h-20 w-20">
-            <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-white text-xl font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
+          <AvatarUploader
+            src={data?.avatarUrl ?? user?.avatarUrl}
+            initials={initials}
+          />
           <div className="flex-1 text-center sm:text-left">
             <p className="text-lg font-semibold">
               {form.firstName} {form.lastName}
