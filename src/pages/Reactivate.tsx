@@ -89,7 +89,11 @@ export default function Reactivate() {
           <Card className="shadow-xl border-0">
             <CardHeader>
               <CardTitle className="text-xl text-center">
-                {resendSent ? "Check your email" : "Reactivation link expired"}
+                {resendSent
+                  ? "Check your email"
+                  : token
+                    ? "Reactivation link expired"
+                    : "Reactivate your account"}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -104,8 +108,11 @@ export default function Reactivate() {
               ) : (
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground">
-                    This link is invalid or has expired. Enter your account
-                    email and we'll send you a fresh one.
+                    {token
+                      ? "This link is invalid or has expired. "
+                      : "Your trial or subscription has ended. "}
+                    Enter your account email and we'll send you a link to renew
+                    and reactivate it.
                   </p>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
