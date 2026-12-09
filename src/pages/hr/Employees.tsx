@@ -55,6 +55,7 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
+import { leadsTeam } from "@/lib/hr/hierarchy";
 import {
   fetchEmployees,
   fetchEmployeeStats,
@@ -201,6 +202,7 @@ export default function HREmployees() {
     jobTitle: "",
     gender: undefined,
     teamId: "",
+    additionalTeamIds: [],
     locationId: "",
     employmentType: "full_time",
     roleLevel: "regular",
@@ -257,6 +259,9 @@ export default function HREmployees() {
       jobTitle: emp.jobTitle,
       gender: emp.gender ?? undefined,
       teamId,
+      additionalTeamIds: (emp.additionalTeamIds ?? []).map((t: any) =>
+        typeof t === "object" && t !== null ? t._id : String(t),
+      ),
       locationId,
       employmentType: emp.employmentType ?? "full_time",
       hierarchyRole: emp.hierarchyRole ?? "regular",
@@ -339,17 +344,23 @@ export default function HREmployees() {
       staleTime: 30_000,
     });
 
+  // A manager / HoD can be picked for a team they lead — their own team or
+  // one of the extra teams they also lead.
   const managerOptionsForSelectedTeam = useMemo(
-    () =>
-      managerOptions.filter((e) => {
-        const empTeamId =
-          typeof e.teamId === "object" && e.teamId !== null
-            ? e.teamId._id
-            : e.teamId;
-        return empTeamId === empForm.teamId;
-      }),
+    () => managerOptions.filter((e) => leadsTeam(e, empForm.teamId)),
     [managerOptions, empForm.teamId],
   );
+
+  const otherTeamsForLeading = useMemo(
+    () => teams.filter((t) => t._id !== empForm.teamId),
+    [teams, empForm.teamId],
+  );
+
+  // Names of the extra teams someone also leads, for the directory.
+  const extraTeamNames = (e: Employee): string[] =>
+    (e.additionalTeamIds ?? [])
+      .map((id) => teams.find((t) => t._id === String(id))?.name)
+      .filter((n): n is string => !!n);
 
   // ── Mutations ─────────────────────────────────────────────
   const createEmpMutation = useMutation({
@@ -825,6 +836,14 @@ export default function HREmployees() {
                             {teamName && (
                               <span className="inline-flex items-center gap-1">
                                 <UsersRound className="h-3 w-3" /> {teamName}
+                                {extraTeamNames(emp).length > 0 && (
+                                  <span
+                                    className="text-primary"
+                                    title={`Also leads: ${extraTeamNames(emp).join(", ")}`}
+                                  >
+                                    +{extraTeamNames(emp).length}
+                                  </span>
+                                )}
                               </span>
                             )}
                             {locName && (
@@ -902,6 +921,14 @@ export default function HREmployees() {
                             {teamName && (
                               <span className="inline-flex items-center gap-1">
                                 <UsersRound className="h-3 w-3" /> {teamName}
+                                {extraTeamNames(emp).length > 0 && (
+                                  <span
+                                    className="text-primary"
+                                    title={`Also leads: ${extraTeamNames(emp).join(", ")}`}
+                                  >
+                                    +{extraTeamNames(emp).length}
+                                  </span>
+                                )}
                               </span>
                             )}
                             {locName && (
@@ -993,6 +1020,15 @@ export default function HREmployees() {
                                   title="A Manager acting as Head of Department — this team has no separate HOD. To change it, edit that manager."
                                 >
                                   Manager · acting
+                                </Badge>
+                              )}
+                              {t.headOfDepartment.leadsMultipleTeams && (
+                                <Badge
+                                  variant="outline"
+                                  className="ml-1 text-[10px] px-1.5 py-0"
+                                  title="This person leads more than one team."
+                                >
+                                  Leads several teams
                                 </Badge>
                               )}
                             </p>
@@ -1325,7 +1361,14 @@ export default function HREmployees() {
                   <Select
                     value={empForm.teamId ?? ""}
                     onValueChange={(v) =>
-                      setEmpForm((f) => ({ ...f, teamId: v }))
+                      setEmpForm((f) => ({
+                        ...f,
+                        teamId: v,
+                        // their own team can't also be an "extra" team
+                        additionalTeamIds: (f.additionalTeamIds ?? []).filter(
+                          (id) => id !== v,
+                        ),
+                      }))
                     }
                   >
                     <SelectTrigger>
@@ -1395,6 +1438,11 @@ export default function HREmployees() {
                       hierarchyRole: v,
                       // Only a Manager can act as HOD.
                       actsAsHod: v === "manager" ? f.actsAsHod : false,
+                      // Only a Manager / HOD can lead more than one team.
+                      additionalTeamIds:
+                        v === "manager" || v === "head_of_department"
+                          ? f.additionalTeamIds
+                          : [],
                     }))
                   }
                 >
@@ -1442,6 +1490,65 @@ export default function HREmployees() {
                       }))
                     }
                   />
+                </div>
+              )}
+            {empForm.employmentType === "full_time" &&
+              !isEditingOwner &&
+              (empForm.hierarchyRole === "manager" ||
+                empForm.hierarchyRole === "head_of_department") && (
+                <div className="space-y-2 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm">Also leads these teams</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Optional. For organisations where one person looks after
+                      several teams: tick the other teams they{" "}
+                      {empForm.actsAsHod ||
+                      empForm.hierarchyRole === "head_of_department"
+                        ? "head"
+                        : "manage"}
+                      . People in those teams can then report to them. Their own
+                      team is the one selected above.
+                    </p>
+                  </div>
+                  {!empForm.teamId ? (
+                    <p className="text-xs text-muted-foreground">
+                      Select this person's own team first.
+                    </p>
+                  ) : otherTeamsForLeading.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      There are no other teams yet.
+                    </p>
+                  ) : (
+                    <div className="grid max-h-40 gap-2 overflow-y-auto sm:grid-cols-2">
+                      {otherTeamsForLeading.map((t) => {
+                        const checked = (
+                          empForm.additionalTeamIds ?? []
+                        ).includes(t._id);
+                        return (
+                          <label
+                            key={t._id}
+                            className="flex cursor-pointer items-center gap-2 text-sm"
+                          >
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(on) =>
+                                setEmpForm((f) => {
+                                  const current = f.additionalTeamIds ?? [];
+                                  return {
+                                    ...f,
+                                    additionalTeamIds: on
+                                      ? [...new Set([...current, t._id])]
+                                      : current.filter((id) => id !== t._id),
+                                  };
+                                })
+                              }
+                            />
+                            {t.name}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             {empForm.employmentType === "full_time" &&

@@ -82,6 +82,8 @@ export interface HrTeam {
     jobTitle: string;
     /** True when this is a Manager standing in as the Head of Department. */
     actsAsHod?: boolean;
+    /** True when this person heads more than one team. */
+    leadsMultipleTeams?: boolean;
   } | null;
   memberCount: number;
   isActive: boolean;
@@ -239,6 +241,8 @@ export interface Employee {
   _id: string;
   tenantId: string;
   teamId: HrTeam | string | null;
+  /** Other teams this Manager / Head of Department also leads. */
+  additionalTeamIds?: string[];
   locationId: HrLocation | string | null;
   userId: string | null;
   firstName: string;
@@ -337,6 +341,8 @@ export interface CreateEmployeeDto {
   jobTitle: string;
   startDate: string;
   teamId?: string;
+  /** Manager / Head of Department only: other teams this person also leads. */
+  additionalTeamIds?: string[];
   locationId?: string;
   phone?: string;
   gender?: string;
