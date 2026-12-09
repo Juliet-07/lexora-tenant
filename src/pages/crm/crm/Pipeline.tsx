@@ -40,7 +40,6 @@ import {
   UserCheck,
   Repeat,
   UserX,
-  ArrowRight,
   X,
   Loader2,
 } from "lucide-react";
@@ -65,6 +64,7 @@ import {
 } from "@/lib/crm/crm-pipeline-api";
 import { LeadDetailPanel } from "@/components/crm/LeadDetailPanel";
 import { ConvertLeadDialog } from "@/components/crm/ConvertLeadDialog";
+import { ConversionFunnel } from "@/components/crm/ConversionFunnel";
 
 // ─── Static config ──────────────────────────────────────────────
 
@@ -316,7 +316,6 @@ export default function Pipeline() {
     retained: clientCounts?.retained ?? 0,
     past: clientCounts?.past ?? 0,
   };
-  const maxFunnel = Math.max(...Object.values(counts), 1);
 
   const openLeads = useMemo(
     () => leads.filter((l) => l.status === "open"),
@@ -583,7 +582,9 @@ export default function Pipeline() {
                   className="h-1.5 mt-2"
                 />
                 <p className="text-[11px] text-muted-foreground mt-2">
-                  How many captured leads progress to qualified prospects.
+                  {funnel
+                    ? `${funnel.reachedProspect} of ${funnel.totalLeads} captured leads progressed to qualified prospects.`
+                    : "How many captured leads progress to qualified prospects."}
                 </p>
               </CardContent>
             </Card>
@@ -600,7 +601,9 @@ export default function Pipeline() {
                   className="h-1.5 mt-2"
                 />
                 <p className="text-[11px] text-muted-foreground mt-2">
-                  Share of prospects that converted into a paying engagement.
+                  {funnel
+                    ? `${funnel.converted} of ${funnel.reachedProspect} prospects converted into paying engagements.`
+                    : "Share of prospects that converted into a paying engagement."}
                 </p>
               </CardContent>
             </Card>
@@ -617,52 +620,27 @@ export default function Pipeline() {
                   className="h-1.5 mt-2"
                 />
                 <p className="text-[11px] text-muted-foreground mt-2">
-                  Clients who came back for additional engagements vs one-time.
+                  {counts.active + counts.retained + counts.past > 0
+                    ? `${counts.retained} of ${counts.active + counts.retained + counts.past} clients came back for additional engagements.`
+                    : "Clients who came back for additional engagements vs one-time."}
                 </p>
               </CardContent>
             </Card>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Conversion Journey</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Lead → Prospect → Paying Client → Retained / Past
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {COLUMNS.map((c, i) => {
-                const count = counts[c.key];
-                const width = Math.max((count / maxFunnel) * 100, 8);
-                return (
-                  <div key={c.key} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2 font-medium">
-                        <c.icon className="h-4 w-4 text-muted-foreground" />
-                        {c.label}
-                      </div>
-                      <span className="text-muted-foreground">
-                        {count} {count === 1 ? "account" : "accounts"}
-                      </span>
-                    </div>
-                    <div className="h-9 rounded-md bg-muted/40 overflow-hidden">
-                      <div
-                        className={`h-full ${c.tone} flex items-center px-3 text-xs font-semibold transition-all`}
-                        style={{ width: `${width}%` }}
-                      >
-                        {count}
-                      </div>
-                    </div>
-                    {i < COLUMNS.length - 1 && (
-                      <div className="flex justify-center text-muted-foreground">
-                        <ArrowRight className="h-3 w-3 rotate-90" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+          <ConversionFunnel
+            stages={COLUMNS.map((c) => ({
+              key: c.key,
+              label: c.label,
+              sub: c.sub,
+              count: counts[c.key],
+            }))}
+            funnel={funnel}
+            leads={leads}
+            active={activeBoard}
+            retained={retainedBoard}
+            past={pastBoard}
+          />
 
           <Card>
             <CardHeader>
