@@ -569,7 +569,7 @@ function CurrentReview({ reviewId }: { reviewId: string }) {
                     <div className="flex justify-between gap-2">
                       <div>
                         <p className="font-medium text-sm">{line.title}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground whitespace-pre-line">
                           {detail?.performanceStandard}
                         </p>
                       </div>

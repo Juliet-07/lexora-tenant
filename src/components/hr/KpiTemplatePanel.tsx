@@ -4,6 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BulletTextarea } from "@/components/hr/BulletTextarea";
+import { bulletsForEditing, cleanBullets } from "@/lib/hr/bulletText";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -43,11 +45,15 @@ export function KpiTemplatesPanel() {
 
   const upsertMutation = useMutation({
     mutationFn: upsertKpiTemplate,
-    onSuccess: () => {
+    onSuccess: (_saved, vars) => {
       queryClient.invalidateQueries({ queryKey: ["kpi-templates"] });
       setEditing(null);
       setCreatingNew(false);
-      toast.success("KPI template saved.");
+      toast.success(
+        vars.saveAsDraft
+          ? "Draft saved. You can continue it later from this list."
+          : "KPI template saved.",
+      );
     },
     onError: (err: any) =>
       toast.error(err?.response?.data?.message ?? "Failed to save template"),
@@ -57,9 +63,11 @@ export function KpiTemplatesPanel() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <p className="text-sm text-muted-foreground">
-          One KPI set per job title. Weights must sum to 100%. New review cycles
-          snapshot these onto each employee's review — later edits here don't
-          change reviews already created.
+          One KPI set per job title. Weights must sum to 100% to save a
+          template; until then you can save it as a draft and finish it later.
+          Drafts are not used by review cycles. New review cycles snapshot these
+          onto each employee's review — later edits here don't change reviews
+          already created.
         </p>
         <Button variant="outline" onClick={() => setCreatingNew(true)}>
           <Plus className="h-3.5 w-3.5 mr-2" /> New Template
@@ -81,6 +89,7 @@ export function KpiTemplatesPanel() {
       ) : (
         templates.map((t) => {
           const totalWeight = t.kpis.reduce((s, k) => s + k.weight, 0);
+          const isDraft = t.status === "draft";
           return (
             <Card key={t._id}>
               <CardContent className="p-4 space-y-3">
@@ -88,6 +97,14 @@ export function KpiTemplatesPanel() {
                   <div className="flex items-center gap-2">
                     <Target className="h-4 w-4 text-muted-foreground" />
                     <h3 className="font-semibold">{t.jobTitle}</h3>
+                    {isDraft && (
+                      <Badge
+                        variant="outline"
+                        className="bg-muted text-muted-foreground"
+                      >
+                        Draft
+                      </Badge>
+                    )}
                     <Badge
                       variant="outline"
                       className={
@@ -105,7 +122,8 @@ export function KpiTemplatesPanel() {
                       variant="outline"
                       onClick={() => setEditing(t)}
                     >
-                      <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
+                      <Pencil className="h-3.5 w-3.5 mr-1.5" />{" "}
+                      {isDraft ? "Continue" : "Edit"}
                     </Button>
                     <Button
                       size="sm"
@@ -120,12 +138,14 @@ export function KpiTemplatesPanel() {
                   {t.kpis.map((k) => (
                     <div key={k.key} className="border rounded-md p-2 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">{k.title}</span>
+                        <span className="font-medium">
+                          {k.title || "Untitled KPI"}
+                        </span>
                         <span className="text-muted-foreground">
                           {(k.weight * 100).toFixed(0)}%
                         </span>
                       </div>
-                      <p className="text-muted-foreground mt-0.5 line-clamp-2">
+                      <p className="text-muted-foreground mt-0.5 line-clamp-4 whitespace-pre-line">
                         {k.performanceStandard}
                       </p>
                     </div>
@@ -160,11 +180,24 @@ function KpiTemplateEditorDialog({
 }: {
   template: KpiTemplate | null;
   onClose: () => void;
-  onSave: (dto: { jobTitle: string; kpis: KpiDefinition[] }) => void;
+  onSave: (dto: {
+    jobTitle: string;
+    kpis: KpiDefinition[];
+    saveAsDraft?: boolean;
+    templateId?: string;
+  }) => void;
   saving: boolean;
 }) {
+  const isDraft = template?.status === "draft";
+  // a published template can't go back to being a draft (review cycles may rely on it)
+  const canSaveDraft = !template || isDraft;
   const [jobTitle, setJobTitle] = useState(template?.jobTitle ?? "");
-  const [kpis, setKpis] = useState<KpiDefinition[]>(template?.kpis ?? []);
+  const [kpis, setKpis] = useState<KpiDefinition[]>(
+    (template?.kpis ?? []).map((k) => ({
+      ...k,
+      performanceStandard: bulletsForEditing(k.performanceStandard),
+    })),
+  );
 
   const addKpi = () =>
     setKpis((prev) => [
@@ -188,16 +221,30 @@ function KpiTemplateEditorDialog({
   const totalWeight = kpis.reduce((s, k) => s + (k.weight || 0), 0);
   const weightValid = Math.abs(totalWeight - 1) < 0.01;
 
+  const cleanedKpis = () =>
+    kpis.map((k) => ({
+      ...k,
+      title: k.title.trim(),
+      performanceStandard: cleanBullets(k.performanceStandard),
+    }));
+  const complete = cleanedKpis().every((k) => k.title && k.performanceStandard);
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {template ? "Edit KPI Template" : "New KPI Template"}
+            {isDraft
+              ? "Continue KPI Template Draft"
+              : template
+                ? "Edit KPI Template"
+                : "New KPI Template"}
           </DialogTitle>
           <DialogDescription>
             Define the KPIs for this job title. Weights are entered as
-            percentages and must sum to 100%.
+            percentages and must sum to 100% to save the template.
+            {canSaveDraft &&
+              " Not ready yet? Save it as a draft and come back to it later."}
           </DialogDescription>
         </DialogHeader>
 
@@ -208,9 +255,9 @@ function KpiTemplateEditorDialog({
               placeholder="e.g. Packhouse Manager"
               value={jobTitle}
               onChange={(e) => setJobTitle(e.target.value)}
-              disabled={!!template}
+              disabled={!!template && !isDraft}
             />
-            {template && (
+            {template && !isDraft && (
               <p className="text-xs text-muted-foreground">
                 Job title can't be changed after creation — delete and recreate
                 if needed.
@@ -261,12 +308,10 @@ function KpiTemplateEditorDialog({
                   <Trash2 className="h-3.5 w-3.5 text-destructive" />
                 </Button>
               </div>
-              <Input
-                placeholder="Performance standard — what's expected for this KPI"
+              <BulletTextarea
+                placeholder="Performance standard — what's expected for this KPI (one bullet point per line)"
                 value={k.performanceStandard}
-                onChange={(e) =>
-                  updateKpi(k.key, { performanceStandard: e.target.value })
-                }
+                onChange={(v) => updateKpi(k.key, { performanceStandard: v })}
               />
             </div>
           ))}
@@ -276,15 +321,51 @@ function KpiTemplateEditorDialog({
               No KPIs added yet.
             </p>
           )}
+
+          {kpis.length > 0 && !complete && (
+            <p className="text-xs text-muted-foreground">
+              Every KPI needs a title and a performance standard before the
+              template can be saved.{" "}
+              {canSaveDraft && "A draft can be saved as it is."}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
+          {canSaveDraft && (
+            <Button
+              variant="secondary"
+              disabled={!jobTitle.trim() || saving}
+              onClick={() =>
+                onSave({
+                  jobTitle: jobTitle.trim(),
+                  kpis: cleanedKpis(),
+                  saveAsDraft: true,
+                  templateId: isDraft ? template?._id : undefined,
+                })
+              }
+            >
+              Save Draft
+            </Button>
+          )}
           <Button
-            disabled={!jobTitle || kpis.length === 0 || !weightValid || saving}
-            onClick={() => onSave({ jobTitle, kpis })}
+            disabled={
+              !jobTitle.trim() ||
+              kpis.length === 0 ||
+              !weightValid ||
+              !complete ||
+              saving
+            }
+            onClick={() =>
+              onSave({
+                jobTitle: jobTitle.trim(),
+                kpis: cleanedKpis(),
+                templateId: isDraft ? template?._id : undefined,
+              })
+            }
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />

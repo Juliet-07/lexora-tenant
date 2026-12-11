@@ -19,6 +19,9 @@ export interface KpiTemplate {
   jobTitle: string;
   kpis: KpiDefinition[];
   isActive: boolean;
+  /** 'draft' templates are work in progress and are ignored by review cycles.
+   *  Templates created before drafts existed have no status (= published). */
+  status?: "draft" | "published";
   createdAt: string;
 }
 
@@ -40,6 +43,10 @@ export const fetchKpiTemplateForJobTitle = async (
 export const upsertKpiTemplate = async (dto: {
   jobTitle: string;
   kpis: KpiDefinition[];
+  /** save without the 100% / completeness checks; not used by review cycles */
+  saveAsDraft?: boolean;
+  /** id of the draft being edited (lets a draft be renamed) */
+  templateId?: string;
 }): Promise<KpiTemplate> => {
   const res = await api.post("/hr/performance/kpi-templates", dto);
   return res.data?.data ?? res.data;
