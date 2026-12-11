@@ -350,6 +350,12 @@
   padding: 0 2px;
   background: hsl(var(--success) / 0.14);
 }
+/* Tables inside a contract: cells keep tight paragraphs (tables written by the
+   super-admin editor wrap each cell's text in a <p>). */
+.contract-doc td p,
+.contract-doc th p {
+  margin: 0;
+}
 .contract-doc [data-merge][data-empty] {
   background: hsl(var(--warning) / 0.22);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
