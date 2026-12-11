@@ -23,6 +23,7 @@ import {
   drawReportFooters,
   drawReportHeader,
 } from "@/lib/reportPdf";
+import { EDUCATION_LEVELS, OCCUPATIONAL_CATEGORIES } from "./hr-api";
 import type {
   Employee,
   HrTeam,
@@ -170,6 +171,20 @@ const cap = (s?: string | null) => {
   const w = words(s);
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : DASH;
 };
+const hierarchyLabel = (e: Employee) => {
+  const base =
+    e.hierarchyRole === "head_of_department"
+      ? "Head of Department"
+      : e.hierarchyRole === "manager"
+        ? "Manager"
+        : e.hierarchyRole === "owner"
+          ? "Owner"
+          : "Regular";
+  return e.actsAsHod && e.hierarchyRole === "manager"
+    ? `${base} (also acts as Head of Department)`
+    : base;
+};
+
 const orDash = (v?: string | number | null) =>
   v === null || v === undefined || v === "" ? DASH : String(v);
 
@@ -355,8 +370,19 @@ export function downloadEmployeeReport(
     ["Location", locName(e)],
     ["Reports to", data.reportsTo],
     ["Joined", fmtDate(e.startDate ?? e.createdAt)],
+    ["Worker category", cap(e.workerCategory)],
     ["Employment type", cap(e.employmentType)],
-    ["Salary", fmtMoney(e.salary, e.salaryCurrency)],
+    ["Hierarchy role", hierarchyLabel(e)],
+    ["Probation ends", fmtDate(e.probationEndDate)],
+    ["Contract end date", fmtDate(e.endDate)],
+    [
+      "Salary",
+      e.salary != null
+        ? `${fmtMoney(e.salary, e.salaryCurrency)}${
+            e.salaryFrequency ? ` (${e.salaryFrequency})` : ""
+          }`
+        : DASH,
+    ],
     [
       "Allowances",
       (e.allowances ?? []).length
@@ -371,6 +397,11 @@ export function downloadEmployeeReport(
     ["Tax ID", orDash(e.taxId)],
   ]);
 
+  kv("Banking details", [
+    ["Bank name", orDash(e.bankName)],
+    ["Account number", orDash(e.bankAccountNumber)],
+  ]);
+
   if (e.employmentStatus === "suspended") {
     kv("Currently suspended", [
       ["Reason", orDash(e.suspensionReason)],
@@ -382,8 +413,27 @@ export function downloadEmployeeReport(
   }
 
   kv("Personal details (self-reported)", [
+    ["Gender", cap(e.gender)],
     ["Date of birth", fmtDate(e.dateOfBirth)],
     ["Nationality", orDash(e.nationality)],
+    ["National ID", orDash(e.nationalId)],
+    [
+      "Education level",
+      EDUCATION_LEVELS.find((x) => x.value === e.educationLevel)?.label ?? DASH,
+    ],
+    [
+      "Occupational category",
+      OCCUPATIONAL_CATEGORIES.find((x) => x.value === e.occupationalCategory)
+        ?.label ?? DASH,
+    ],
+    [
+      "Disability",
+      e.hasDisability
+        ? e.disabilityNote
+          ? `Yes — ${e.disabilityNote}`
+          : "Yes"
+        : "No",
+    ],
     ["Address", fmtAddress(e.address)],
     ["Emergency contact", orDash(e.emergencyContactName)],
     ["Emergency phone", orDash(e.emergencyContactPhone)],
