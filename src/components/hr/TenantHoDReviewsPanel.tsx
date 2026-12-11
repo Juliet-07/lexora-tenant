@@ -36,11 +36,12 @@ export function TenantHoDReviewsPanel() {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="font-semibold text-base">Heads of Department Reviews</h3>
+        <h3 className="font-semibold text-base">Reviews you sign off</h3>
         <p className="text-xs text-muted-foreground">
           {awaitingYou.length === 0
             ? "Nothing awaiting your review right now."
-            : `${awaitingYou.length} review(s) ready for your sign-off.`}
+            : `${awaitingYou.length} review(s) ready for your sign-off.`}{" "}
+          Includes Heads of Department and anyone who reports directly to you.
         </p>
       </div>
 
@@ -53,7 +54,7 @@ export function TenantHoDReviewsPanel() {
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground text-sm">
             <ClipboardCheck className="h-10 w-10 mx-auto mb-2 opacity-40" />
-            No HoD reviews in progress.
+            No reviews in progress.
           </CardContent>
         </Card>
       ) : (

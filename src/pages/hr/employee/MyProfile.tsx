@@ -76,7 +76,7 @@ import {
   resolveEmployeeFileUrl,
 } from "@/lib/hr/hr-api";
 import { fetchMyPerformanceSummary } from "@/lib/hr/hr-performance-api";
-import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
+import { reportsToOwner } from "@/lib/hr/hierarchy";
 import {
   fetchMyAssignedClients,
   type ApiClient,
@@ -215,7 +215,7 @@ const teamName = (e: Employee) =>
     ? (e.teamId as HrTeam).name
     : "—";
 const reportsTo = (e: Employee): string => {
-  if (isHeadOfDepartment(e)) {
+  if (reportsToOwner(e)) {
     // reportsToTenantId — your API likely returns a tenant object or just an ID
     if (
       typeof e.reportsToTenantId === "object" &&

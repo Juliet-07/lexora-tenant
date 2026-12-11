@@ -373,6 +373,11 @@ export interface CreateEmployeeDto {
   /** Manager only: also acts as the team's Head of Department. */
   actsAsHod?: boolean;
   reportsToManagerId?: string | null;
+  /**
+   * Regular employee only: reports straight to the account owner, with no
+   * Manager or Head of Department in between (lean organisations).
+   */
+  reportsToOwner?: boolean;
   staffRoles: string[];
 }
 

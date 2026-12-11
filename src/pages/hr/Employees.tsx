@@ -214,6 +214,7 @@ export default function HREmployees() {
     reportsToManagerId: undefined,
     hierarchyRole: "regular",
     actsAsHod: false,
+    reportsToOwner: false,
     staffRoles: [],
   };
   const [empForm, setEmpForm] = useState<CreateEmployeeDto>(EMPTY_EMP);
@@ -267,6 +268,11 @@ export default function HREmployees() {
       hierarchyRole: emp.hierarchyRole ?? "regular",
       actsAsHod: !!emp.actsAsHod,
       reportsToManagerId,
+      // A regular employee with no manager who reports to the owner.
+      reportsToOwner:
+        emp.hierarchyRole === "regular" &&
+        !reportsToManagerId &&
+        !!emp.reportsToTenantId,
       startDate: emp.startDate
         ? emp.startDate.slice(0, 10)
         : new Date().toISOString().slice(0, 10),
@@ -1438,6 +1444,9 @@ export default function HREmployees() {
                       hierarchyRole: v,
                       // Only a Manager can act as HOD.
                       actsAsHod: v === "manager" ? f.actsAsHod : false,
+                      // Only a regular employee can report straight to the owner.
+                      reportsToOwner:
+                        v === "regular" ? f.reportsToOwner : false,
                       // Only a Manager / HOD can lead more than one team.
                       additionalTeamIds:
                         v === "manager" || v === "head_of_department"
@@ -1553,7 +1562,38 @@ export default function HREmployees() {
               )}
             {empForm.employmentType === "full_time" &&
               !isEditingOwner &&
+              empForm.hierarchyRole === "regular" && (
+                <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="reports-to-owner" className="text-sm">
+                      Reports directly to the owner
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Turn on if your organisation has no managers. This person
+                      has no manager in between: leave requests, reviews,
+                      probation and disputes go straight to you.
+                    </p>
+                  </div>
+                  <Switch
+                    id="reports-to-owner"
+                    checked={!!empForm.reportsToOwner}
+                    onCheckedChange={(on) =>
+                      setEmpForm((f) => ({
+                        ...f,
+                        reportsToOwner: on,
+                        // No manager when reporting to the owner.
+                        reportsToManagerId: on
+                          ? undefined
+                          : f.reportsToManagerId,
+                      }))
+                    }
+                  />
+                </div>
+              )}
+            {empForm.employmentType === "full_time" &&
+              !isEditingOwner &&
               !empForm.actsAsHod &&
+              !empForm.reportsToOwner &&
               (empForm.hierarchyRole === "regular" ||
                 empForm.hierarchyRole === "manager") && (
                 <div className="space-y-1">
@@ -1583,7 +1623,7 @@ export default function HREmployees() {
                         <div className="px-2 py-1.5 text-xs text-muted-foreground">
                           {empForm.hierarchyRole === "manager"
                             ? "No Head of Department in this team yet — turn on “Acts as Head of Department” above if this manager heads the team."
-                            : "No Managers in this team yet."}
+                            : "No Managers in this team yet — turn on “Reports directly to the owner” above if your organisation has none."}
                         </div>
                       ) : (
                         managerOptionsForSelectedTeam.map((e) => (
@@ -1964,6 +2004,7 @@ export default function HREmployees() {
                 (!isEditingOwner && !empForm.locationId) ||
                 (!isEditingOwner &&
                   !empForm.actsAsHod &&
+                  !empForm.reportsToOwner &&
                   (empForm.hierarchyRole === "regular" ||
                     empForm.hierarchyRole === "manager") &&
                   !empForm.reportsToManagerId) ||

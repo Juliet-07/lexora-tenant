@@ -258,6 +258,8 @@ export interface PerformanceReview {
   subjectHierarchyRole: "regular" | "manager" | "head_of_department" | null;
   /** True when the subject is a Manager acting as Head of Department. */
   subjectActsAsHod?: boolean;
+  /** Reports straight to the owner (HOD, acting HOD, or a regular employee with no manager). */
+  subjectReportsToOwner?: boolean;
   employeeEmploymentStatus?:
     | "active"
     | "on_leave"

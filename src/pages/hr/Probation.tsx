@@ -157,11 +157,13 @@ export default function HRProbation() {
     queryFn: () => fetchEmployeesByHierarchyRole("head_of_department"),
   });
   const hodIds = new Set(hods.map((e) => e._id));
+  // People the owner runs the probation for: Heads of Department and, in an
+  // organisation with no managers, anyone who reports directly to the owner.
   const hodProbationItems = items.filter(({ employee }) =>
     employee && isHeadOfDepartment(employee as any)
       ? true
       : employee
-        ? hodIds.has(employee._id)
+        ? hodIds.has(employee._id) || !!employee.reportsToOwner
         : false,
   );
 
@@ -242,11 +244,12 @@ export default function HRProbation() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Heads of Department on probation
+              Reporting directly to you
             </CardTitle>
             <CardDescription>
-              You run the 90-day plan and monthly check-ins for HODs directly —
-              same stages as any other probation.
+              You run the 90-day plan and monthly check-ins directly for Heads
+              of Department and anyone who reports to you with no manager — same
+              stages as any other probation.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -281,7 +284,10 @@ export default function HRProbation() {
                         className="bg-warning/10 text-warning border-warning/20"
                       >
                         <AlertTriangle className="h-3 w-3 mr-1" />
-                        Head of Department
+                        {isHeadOfDepartment(employee as any) ||
+                        hodIds.has(employee._id)
+                          ? "Head of Department"
+                          : "Reports to you"}
                       </Badge>
                       {nextStage && stageBadge(nextStage)}
                     </div>
@@ -482,7 +488,9 @@ function ProbationDetail({
   const finalDecision = stages.find((s) => s.type === "final_decision");
   const canDecide =
     month3?.status === "completed" && finalDecision?.status !== "completed";
-  const isHod = isHeadOfDepartment(employee);
+  // The owner runs the whole flow for an HOD and for anyone with no manager
+  // above them.
+  const isHod = isHeadOfDepartment(employee) || !!employee?.reportsToOwner;
 
   return (
     <>

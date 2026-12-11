@@ -62,7 +62,7 @@ import {
   ListTodo,
 } from "lucide-react";
 import { toast } from "sonner";
-import { isHeadOfDepartment } from "@/lib/hr/hierarchy";
+import { isHeadOfDepartment, reportsToOwner } from "@/lib/hr/hierarchy";
 import {
   Employee,
   HrTeam,
@@ -244,7 +244,9 @@ const managerName = (e: Employee) =>
     ? `${e.reportsToManagerId.firstName} ${e.reportsToManagerId.lastName}`
     : isHeadOfDepartment(e)
       ? "Tenant (top of chain)"
-      : "Unassigned";
+      : reportsToOwner(e)
+        ? "Account owner"
+        : "Unassigned";
 
 export function EmployeeDetailSheet({ employee, onClose }: Props) {
   const queryClient = useQueryClient();

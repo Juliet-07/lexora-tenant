@@ -69,6 +69,10 @@ export interface ProbationListEmployee {
   jobTitle: string;
   team: string | null;
   manager: string | null;
+  /** Reports straight to the owner: an HOD, or anyone with no manager. */
+  reportsToOwner?: boolean;
+  hierarchyRole?: string;
+  actsAsHod?: boolean;
 }
 
 export interface ProbationListItem {

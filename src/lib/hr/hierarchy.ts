@@ -20,6 +20,22 @@ export function isHeadOfDepartment(e: HierarchyLike): boolean {
   );
 }
 
+/**
+ * True when this person reports straight to the organisation / account owner
+ * rather than to a Manager or HOD: a Head of Department (real or acting) or,
+ * in a lean organisation, a regular employee set to report directly to the
+ * owner. Mirrors the engine's reportsToOwner.
+ */
+export function reportsToOwner(
+  e:
+    | (NonNullable<HierarchyLike> & { reportsToTenantId?: unknown })
+    | null
+    | undefined,
+): boolean {
+  if (!e || e.hierarchyRole === "owner") return false;
+  return isHeadOfDepartment(e) || !!e.reportsToTenantId;
+}
+
 /** Short label for badges: "HOD", "Manager · acts as HOD", "Manager"… */
 export function hierarchyLabel(e: HierarchyLike): string {
   if (!e) return "Team Member";

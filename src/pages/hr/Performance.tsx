@@ -641,10 +641,13 @@ export default function HRPerformance() {
                       {(cycleDetail?.reviews ?? []).map((r) => {
                         // A Manager acting as Head of Department is reviewed
                         // by the organisation, like a real Head of Department.
-                        const isHodReview = isHeadOfDepartment({
-                          hierarchyRole: r.subjectHierarchyRole,
-                          actsAsHod: r.subjectActsAsHod,
-                        });
+                        // …and so is anyone who reports straight to the owner
+                        // in an organisation with no managers.
+                        const isHodReview =
+                          isHeadOfDepartment({
+                            hierarchyRole: r.subjectHierarchyRole,
+                            actsAsHod: r.subjectActsAsHod,
+                          }) || !!r.subjectReportsToOwner;
                         return (
                           <div
                             key={r._id}
