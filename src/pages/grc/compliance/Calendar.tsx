@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { regulatorLabel } from "@/lib/grc/compliance-api";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -100,7 +101,7 @@ export default function ComplianceCalendar() {
         date: o.nextDueDate.slice(0, 10),
         title: o.title,
         kind: "Obligation",
-        detail: `${o.regulator} · ${o.owner}`,
+        detail: `${regulatorLabel(o.regulator, o.regulatorName)} · ${o.owner}`,
         done: false,
       }),
     );

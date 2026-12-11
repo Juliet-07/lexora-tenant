@@ -39,6 +39,7 @@ import {
   Minus,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { RegulatorNameInput } from "@/components/grc/RegulatorNameInput";
 import {
   fetchRegChanges,
   createRegChange,
@@ -46,6 +47,8 @@ import {
   updateLoopAction,
   fetchObligations,
   REGULATORS,
+  regulatorLabel,
+  regulatorNeedsName,
   URGENCIES,
   todayStr,
   type RegulatoryChange,
@@ -146,7 +149,9 @@ export default function ComplianceRegulatoryChange() {
           >
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <Badge variant="outline">{c.regulator}</Badge>
+                <Badge variant="outline">
+                  {regulatorLabel(c.regulator, c.regulatorName)}
+                </Badge>
                 <Badge variant="outline" className={urgencyTone[c.urgency]}>
                   {c.urgency}
                 </Badge>
@@ -228,6 +233,7 @@ function NewChangeDialog({
   const [f, setF] = useState({
     title: "",
     regulator: "BNR" as Regulator,
+    regulatorName: "",
     publishedAt: todayStr(),
     summary: "",
     fullTextRef: "",
@@ -242,6 +248,9 @@ function NewChangeDialog({
     mutationFn: () =>
       createRegChange({
         ...f,
+        regulatorName: regulatorNeedsName(f.regulator)
+          ? f.regulatorName.trim()
+          : undefined,
         practiceAreas: f.practiceAreas
           .split(",")
           .map((x) => x.trim())
@@ -267,6 +276,12 @@ function NewChangeDialog({
   const submit = () => {
     if (!f.title)
       return toast({ title: "Title required", variant: "destructive" });
+    if (regulatorNeedsName(f.regulator) && !f.regulatorName.trim())
+      return toast({
+        title: "Regulator name required",
+        description: `Type the regulator's name for "${f.regulator}".`,
+        variant: "destructive",
+      });
     mutation.mutate();
   };
 
@@ -297,7 +312,7 @@ function NewChangeDialog({
                 <SelectContent>
                   {REGULATORS.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {r}
+                      {regulatorLabel(r)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -332,6 +347,11 @@ function NewChangeDialog({
               </Select>
             </div>
           </div>
+          <RegulatorNameInput
+            regulator={f.regulator}
+            value={f.regulatorName}
+            onChange={(v) => setF({ ...f, regulatorName: v })}
+          />
           <div>
             <Label>Summary</Label>
             <Textarea
@@ -449,7 +469,9 @@ function ChangeSheet({
         </SheetHeader>
         <div className="mt-4 space-y-5">
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">{change.regulator}</Badge>
+            <Badge variant="outline">
+              {regulatorLabel(change.regulator, change.regulatorName)}
+            </Badge>
             <Badge variant="outline" className={urgencyTone[change.urgency]}>
               {change.urgency}
             </Badge>
@@ -528,7 +550,8 @@ function ChangeSheet({
               <div className="flex flex-wrap gap-1">
                 {affected.map((o) => (
                   <Badge key={o._id} variant="outline">
-                    {o.reference} · {o.regulator}
+                    {o.reference} ·{" "}
+                    {regulatorLabel(o.regulator, o.regulatorName)}
                   </Badge>
                 ))}
               </div>

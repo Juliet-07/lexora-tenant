@@ -1,4 +1,5 @@
 import { fmtScore } from "@/lib/grc/health-score-api";
+import { regulatorLabel } from "@/lib/grc/compliance-api";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -413,7 +414,7 @@ export default function GrcReporting() {
             rows: compliance.obligations.map((o) => [
               o.reference,
               o.title,
-              o.regulator,
+              regulatorLabel(o.regulator, o.regulatorName),
               o.entity,
               o.frequency,
               o.nextDueDate?.slice(0, 10) ?? "—",
@@ -474,7 +475,7 @@ export default function GrcReporting() {
             ],
             rows: compliance.regulatoryChanges.map((c) => [
               c.title,
-              c.regulator,
+              regulatorLabel(c.regulator, c.regulatorName),
               c.publishedAt?.slice(0, 10) ?? "—",
               c.urgency,
               c.assessmentOwner,

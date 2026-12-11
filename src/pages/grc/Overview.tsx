@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { regulatorLabel } from "@/lib/grc/compliance-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -561,7 +562,8 @@ export default function GrcOverview() {
                       <div className="min-w-0">
                         <div className="font-medium truncate">{o.title}</div>
                         <div className="text-xs text-muted-foreground">
-                          {o.regulator} · owner: {o.owner}
+                          {regulatorLabel(o.regulator, o.regulatorName)} ·
+                          owner: {o.owner}
                         </div>
                       </div>
                       <Badge

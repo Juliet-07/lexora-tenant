@@ -48,6 +48,7 @@ import {
   FileCheck2,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { RegulatorNameInput } from "@/components/grc/RegulatorNameInput";
 import {
   fetchObligations,
   createObligation,
@@ -58,6 +59,8 @@ import {
   completeFiling,
   resolveComplianceFileUrl,
   REGULATORS,
+  regulatorLabel,
+  regulatorNeedsName,
   FREQUENCIES,
   FILING_STAGES,
   EVIDENCE_CATEGORIES,
@@ -183,7 +186,7 @@ export default function ComplianceObligations() {
                 <SelectItem value="all">All regulators</SelectItem>
                 {REGULATORS.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {r}
+                    {regulatorLabel(r)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -229,7 +232,9 @@ export default function ComplianceObligations() {
                       </TableCell>
                       <TableCell className="font-medium">{o.title}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{o.regulator}</Badge>
+                        <Badge variant="outline">
+                          {regulatorLabel(o.regulator, o.regulatorName)}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-sm">{o.frequency}</TableCell>
                       <TableCell className="text-sm">{o.owner}</TableCell>
@@ -320,11 +325,12 @@ function ObligationDashboard({
       { total: number; overdue: number; due: number }
     >();
     obligations.forEach((o) => {
-      const e = m.get(o.regulator) ?? { total: 0, overdue: 0, due: 0 };
+      const key = regulatorLabel(o.regulator, o.regulatorName);
+      const e = m.get(key) ?? { total: 0, overdue: 0, due: 0 };
       e.total += 1;
       if (o.computedStatus === "Overdue") e.overdue += 1;
       if (o.computedStatus === "Due") e.due += 1;
-      m.set(o.regulator, e);
+      m.set(key, e);
     });
     return [...m.entries()];
   }, [obligations]);
@@ -389,7 +395,7 @@ function ObligationDashboard({
                 <div className="min-w-0">
                   <div className="font-medium truncate">{o.title}</div>
                   <div className="text-xs text-muted-foreground">
-                    {o.regulator} · {o.owner}
+                    {regulatorLabel(o.regulator, o.regulatorName)} · {o.owner}
                   </div>
                 </div>
                 <div className="text-right shrink-0 pl-3">
@@ -510,6 +516,7 @@ function NewObligationDialog({
   const [f, setF] = useState({
     title: "",
     regulator: "BNR" as Regulator,
+    regulatorName: "",
     entity: "",
     description: "",
     legalBasis: "",
@@ -519,7 +526,13 @@ function NewObligationDialog({
   });
 
   const mutation = useMutation({
-    mutationFn: () => createObligation(f),
+    mutationFn: () =>
+      createObligation({
+        ...f,
+        regulatorName: regulatorNeedsName(f.regulator)
+          ? f.regulatorName.trim()
+          : undefined,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["compliance-obligations"] });
       queryClient.invalidateQueries({ queryKey: ["compliance-filings"] });
@@ -540,6 +553,12 @@ function NewObligationDialog({
   const submit = () => {
     if (!f.title)
       return toast({ title: "Title required", variant: "destructive" });
+    if (regulatorNeedsName(f.regulator) && !f.regulatorName.trim())
+      return toast({
+        title: "Regulator name required",
+        description: `Type the regulator's name for "${f.regulator}".`,
+        variant: "destructive",
+      });
     mutation.mutate();
   };
 
@@ -570,7 +589,7 @@ function NewObligationDialog({
                 <SelectContent>
                   {REGULATORS.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {r}
+                      {regulatorLabel(r)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -603,6 +622,11 @@ function NewObligationDialog({
               />
             </div>
           </div>
+          <RegulatorNameInput
+            regulator={f.regulator}
+            value={f.regulatorName}
+            onChange={(v) => setF({ ...f, regulatorName: v })}
+          />
           <div>
             <Label>
               Entity{" "}
@@ -734,7 +758,9 @@ function ObligationSheet({
         <div className="mt-4 space-y-5">
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">{obligation.reference}</Badge>
-            <Badge variant="outline">{obligation.regulator}</Badge>
+            <Badge variant="outline">
+              {regulatorLabel(obligation.regulator, obligation.regulatorName)}
+            </Badge>
             <Badge variant="outline">{obligation.frequency}</Badge>
             <Badge variant="outline" className={statusTone[st]}>
               {st}

@@ -9,7 +9,8 @@ export type Regulator =
   | "NCSA"
   | "MIFOTRA"
   | "RDB"
-  | "Sector-specific";
+  | "Sector-specific"
+  | "Other";
 export type Frequency =
   | "Annual"
   | "Semi-annual"
@@ -50,7 +51,36 @@ export const REGULATORS: Regulator[] = [
   "MIFOTRA",
   "RDB",
   "Sector-specific",
+  "Other",
 ];
+
+// The stored value is a stable code; what people see is the generic name.
+export const REGULATOR_LABELS: Record<Regulator, string> = {
+  BNR: "Central Bank",
+  RRA: "Revenue Authority",
+  RSSB: "Pension & Social Security",
+  CMA: "Capital Markets Authority",
+  FIU: "Financial Intelligence Authority",
+  NCSA: "Data Protection Authority",
+  MIFOTRA: "Labour Authority",
+  RDB: "Companies Registry",
+  "Sector-specific": "Sector-specific",
+  Other: "Other",
+};
+
+/** Regulators whose name the user types in. */
+export const regulatorNeedsName = (r: string): boolean =>
+  r === "Other" || r === "Sector-specific";
+
+/** Name to show: the typed name for Other / Sector-specific, else the generic label. */
+export const regulatorLabel = (
+  regulator: string | undefined | null,
+  regulatorName?: string | null,
+): string => {
+  const typed = (regulatorName ?? "").trim();
+  if (typed && regulatorNeedsName(regulator ?? "")) return typed;
+  return REGULATOR_LABELS[regulator as Regulator] ?? regulator ?? "";
+};
 export const FREQUENCIES: Frequency[] = [
   "Annual",
   "Semi-annual",
@@ -109,6 +139,8 @@ export interface ComplianceObligation {
   reference: string;
   title: string;
   regulator: Regulator;
+  /** typed name when regulator is Other / Sector-specific */
+  regulatorName?: string;
   entity: string;
   description: string;
   legalBasis: string;
@@ -347,6 +379,7 @@ export interface RegulatoryChange {
   _id: string;
   title: string;
   regulator: Regulator;
+  regulatorName?: string;
   publishedAt: string;
   summary: string;
   fullTextRef: string;
@@ -373,6 +406,7 @@ export const fetchObligations = async (): Promise<ComplianceObligation[]> => {
 export const createObligation = async (dto: {
   title: string;
   regulator: Regulator;
+  regulatorName?: string;
   entity?: string;
   description?: string;
   legalBasis?: string;
@@ -844,6 +878,7 @@ export const fetchRegChanges = async (): Promise<RegulatoryChange[]> => {
 export const createRegChange = async (dto: {
   title: string;
   regulator: Regulator;
+  regulatorName?: string;
   publishedAt: string;
   summary?: string;
   fullTextRef?: string;

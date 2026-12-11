@@ -278,6 +278,7 @@ export interface Obligation {
   reference: string;
   title: string;
   regulator: string;
+  regulatorName?: string;
   entity: string;
   frequency: string;
   nextDueDate: string;
@@ -315,6 +316,7 @@ export interface RegulatoryChange {
   _id: string;
   title: string;
   regulator: string;
+  regulatorName?: string;
   publishedAt: string;
   urgency: string;
   assessmentOwner: string;
