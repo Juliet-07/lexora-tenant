@@ -83,7 +83,11 @@ import {
   DocumentPreviewDialog,
   type PreviewDocument,
 } from "@/components/DocumentPreviewDialog";
-import { downloadEmployeeReport } from "@/lib/hr/employeeReport";
+import {
+  downloadEmployeeReport,
+  type ReportSection,
+} from "@/lib/hr/employeeReport";
+import { fetchEmployeeDocuments } from "@/lib/hr/hr-employee-documents-api";
 import { EmployeeDocumentsPanel } from "./EmployeeDocumentsPanel";
 import { fetchEmployeeReviewHistory } from "@/lib/hr/hr-performance-api";
 import {
@@ -261,55 +265,93 @@ export function EmployeeDetailSheet({ employee, onClose }: Props) {
 
   // QUERIES ─────────────────────────────────────────
 
-  const { data: detail, isLoading: detailLoading } = useQuery({
+  const {
+    data: detail,
+    isLoading: detailLoading,
+    isError: detailError,
+  } = useQuery({
     queryKey: ["employee-detail", employee?._id],
     queryFn: () => fetchEmployeeDetail(employee!._id),
     enabled: !!employee,
     staleTime: 30_000,
   });
 
-  const { data: onboardingTab, isLoading: onboardingLoading } = useQuery({
+  const {
+    data: onboardingTab,
+    isLoading: onboardingLoading,
+    isError: onboardingError,
+  } = useQuery({
     queryKey: ["employee-onboarding-record", employee?._id],
     queryFn: () => fetchEmployeeOnboardingRecord(employee!._id),
     enabled: !!employee,
     staleTime: 30_000,
   });
 
-  const { data: payroll, isLoading: payrollLoading } = useQuery({
+  const {
+    data: payroll,
+    isLoading: payrollLoading,
+    isError: payrollError,
+  } = useQuery({
     queryKey: ["employee-payroll-snapshot", employee?._id],
     queryFn: () => fetchEmployeePayrollSnapshot(employee!._id),
     enabled: !!employee,
     staleTime: 30_000,
   });
 
-  const { data: directReports = [], isLoading: directReportsLoading } =
-    useQuery({
-      queryKey: ["employee-direct-reports", employee?._id],
-      queryFn: () => fetchDirectReportsOf(employee!._id),
-      enabled: !!employee,
-      staleTime: 10_000,
-    });
+  const {
+    data: directReports = [],
+    isLoading: directReportsLoading,
+    isError: directReportsError,
+  } = useQuery({
+    queryKey: ["employee-direct-reports", employee?._id],
+    queryFn: () => fetchDirectReportsOf(employee!._id),
+    enabled: !!employee,
+    staleTime: 10_000,
+  });
 
-  const { data: reviewHistory = [], isLoading: reviewHistoryLoading } =
-    useQuery({
-      queryKey: ["employee-review-history", employee?._id],
-      queryFn: () => fetchEmployeeReviewHistory(employee!._id),
-      enabled: !!employee,
-      staleTime: 30_000,
-    });
+  const {
+    data: reviewHistory = [],
+    isLoading: reviewHistoryLoading,
+    isError: reviewHistoryError,
+  } = useQuery({
+    queryKey: ["employee-review-history", employee?._id],
+    queryFn: () => fetchEmployeeReviewHistory(employee!._id),
+    enabled: !!employee,
+    staleTime: 30_000,
+  });
 
-  const { data: disputes = [], isLoading: disputesLoading } = useQuery({
+  const {
+    data: disputes = [],
+    isLoading: disputesLoading,
+    isError: disputesError,
+  } = useQuery({
     queryKey: ["employee-disputes", employee?._id],
     queryFn: () => fetchDisputesForEmployee(employee!._id),
     enabled: !!employee,
     staleTime: 10_000,
   });
 
-  const { data: records = [], isLoading: recordsLoading } = useQuery({
+  const {
+    data: records = [],
+    isLoading: recordsLoading,
+    isError: recordsError,
+  } = useQuery({
     queryKey: ["employee-records", employee?._id],
     queryFn: () => fetchEmployeeRecords(employee!._id),
     enabled: !!employee,
     staleTime: 10_000,
+  });
+
+  // Documents tab. Same query key as EmployeeDocumentsPanel, so the two share
+  // one request; the sheet needs the list itself for the PDF report.
+  const {
+    data: documents = [],
+    isLoading: documentsLoading,
+    isError: documentsError,
+  } = useQuery({
+    queryKey: ["employee-documents", employee?._id],
+    queryFn: () => fetchEmployeeDocuments(employee!._id),
+    enabled: !!employee,
   });
 
   // Work tab: tasks, projects and time logged against this employee (CRM
@@ -528,6 +570,65 @@ export function EmployeeDetailSheet({ employee, onClose }: Props) {
   const onboardingCompleted = emp.onboardingCompleted ?? false;
   const signatureRecord = onboardingTab?.record ?? null;
 
+  // The PDF report is built from exactly what this sheet shows, so it is
+  // only offered once every tab's data has finished loading.
+  const reportLoading =
+    detailLoading ||
+    onboardingLoading ||
+    payrollLoading ||
+    directReportsLoading ||
+    reviewHistoryLoading ||
+    disputesLoading ||
+    recordsLoading ||
+    documentsLoading ||
+    myTasksLoading ||
+    myTimeEntriesLoading;
+
+  const buildReport = () => ({
+    employee: emp,
+    detail,
+    onboarding: onboardingTab,
+    payroll,
+    reportsTo: managerName(emp),
+    directReports,
+    reviewHistory,
+    disputes,
+    records,
+    documents,
+    clients: myClients.map((c) => ({
+      name: c.businessName || `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim(),
+      status: c.status,
+    })),
+    projects: myProjects.map((p) => ({
+      name: p.mandateName,
+      done: p.tasks.filter((t) => t.status === "Done").length,
+      total: p.tasks.length,
+    })),
+    tasks: myTasks.map((t) => ({
+      title: t.title,
+      project: t.mandateName,
+      status: t.status,
+    })),
+    activity: activityFeed.map((a) => ({
+      date: a.date,
+      title: a.title,
+      meta: a.meta,
+    })),
+    unavailable: {
+      detail: detailError,
+      onboarding: onboardingError,
+      payroll: payrollError,
+      directReports: directReportsError,
+      performance: reviewHistoryError,
+      disputes: disputesError,
+      records: recordsError,
+      documents: documentsError,
+      clients: clientCommercialsError,
+      projects: myTasksError,
+      tasks: myTasksError,
+    } satisfies Partial<Record<ReportSection, boolean>>,
+  });
+
   return (
     <Sheet open={!!employee} onOpenChange={(v) => !v && onClose()}>
       <SheetContent className="w-full sm:max-w-2xl overflow-y-auto p-0">
@@ -604,16 +705,21 @@ export function EmployeeDetailSheet({ employee, onClose }: Props) {
               size="sm"
               variant="secondary"
               className="bg-white/15 hover:bg-white/25 text-white border-white/20"
+              disabled={reportLoading}
               onClick={() => {
                 downloadEmployeeReport(
-                  emp,
-                  detail,
+                  buildReport(),
                   user?.businessName || "Your Organization",
                 );
                 toast.success("Employee report downloaded.");
               }}
             >
-              <Download className="h-4 w-4 mr-2" /> Download Report
+              {reportLoading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              {reportLoading ? "Preparing report…" : "Download Report"}
             </Button>
             <Button
               variant="secondary"
