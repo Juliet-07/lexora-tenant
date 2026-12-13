@@ -1046,6 +1046,7 @@ export default function Contracts() {
                 instead, using the button next to "New contract".
               </p>
               <RichTextEditor
+                houseStyle
                 value={form.content}
                 onChange={(html) => setForm({ ...form, content: html })}
                 minHeight={160}

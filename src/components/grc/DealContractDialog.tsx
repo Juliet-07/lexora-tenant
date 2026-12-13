@@ -689,6 +689,7 @@ function SectionBody({
   return (
     <div onBlur={flush}>
       <RichTextEditor
+        houseStyle
         value={html}
         onChange={(h) => {
           latest.current = h;

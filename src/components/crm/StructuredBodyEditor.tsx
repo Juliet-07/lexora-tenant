@@ -26,6 +26,7 @@ export function StructuredBodyEditor({
         </p>
       )}
       <RichTextEditor
+        houseStyle
         value={body}
         onChange={(b) => onChange(joinDocument(prefix, b))}
         minHeight={minHeight}
