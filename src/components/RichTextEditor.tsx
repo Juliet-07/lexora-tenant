@@ -24,8 +24,6 @@ import {
   IndentIncrease,
   IndentDecrease,
   Sparkles,
-  ListTree,
-  ClipboardPaste,
   Hash,
   Quote as QuoteIcon,
 } from "lucide-react";
@@ -63,8 +61,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import {
   DEMOTE,
   HOUSE,
@@ -77,8 +73,7 @@ import {
   formatDocument,
   kindOf,
   makeHouseTableHtml,
-  outline,
-  parseImport,
+  jumpTo,
   referenceHtml,
   setKind,
   type LxKind,
@@ -248,9 +243,6 @@ export function RichTextEditor({
   const [entries, setEntries] = useState<OutlineEntry[]>([]);
   const [issues, setIssues] = useState<StyleIssue[]>([]);
   const [summary, setSummary] = useState("");
-  const [subClauses, setSubClauses] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [importText, setImportText] = useState("");
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>();
 
   // A sticky bar sits inside the scrolling area's padding, so text scrolling
@@ -504,103 +496,76 @@ export function RichTextEditor({
       withUndo(`House style applied: ${bits.join(", ") || "tidied"}.`, before);
   };
 
-  // Puts imported paragraphs after the paragraph the caret is in (or in place
-  // of it, when it is empty) — the browser's own insert would run the first
-  // pasted line into the paragraph under the caret.
-  const insertBlocks = (html: string) => {
+  // The cross-reference goes exactly where the caret is, as a piece of the
+  // line being written. (The browser's own insertHTML splits the paragraph
+  // and drops the number on a line of its own.)
+  const lastRef = useRef(0);
+  // the space put after a new cross-reference: typing a space right away is
+  // taken as that space, not a second one
+  const refSpace = useRef<Text | null>(null);
+  const insertReference = (entry: OutlineEntry) => {
     const root = ref.current;
     if (!root) return;
+    // a menu that is still closing can hand a keypress to the item again
+    if (Date.now() - lastRef.current < 400) return;
+    lastRef.current = Date.now();
     restoreSelection();
     const sel = window.getSelection();
-    const node = sel?.anchorNode;
-    const start = node instanceof HTMLElement ? node : node?.parentElement;
-    if (start?.closest("td,th,li")) {
-      document.execCommand("insertHTML", false, html);
-      return;
+    let range =
+      sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
+    if (!range || !root.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(root);
+      range.collapse(false);
     }
-    let block: HTMLElement | null =
-      start && root.contains(start) ? start : null;
-    while (
-      block &&
-      block.parentElement !== root &&
-      !/^(P|H1|H2|H3|DIV|BLOCKQUOTE|UL|OL|TABLE)$/.test(block.tagName)
-    ) {
-      block = block.parentElement;
-    }
-    if (block && block !== root) {
-      // climb to the paragraph that is a direct child of a section or the root
-      while (
-        block.parentElement &&
-        block.parentElement !== root &&
-        !/^(SECTION|ARTICLE)$/.test(block.parentElement.tagName)
-      ) {
-        block = block.parentElement;
+    range.deleteContents();
+    // a caret on the editor itself (between paragraphs) or in a table's
+    // structure is moved into the nearest paragraph, so the number joins text
+    let host: Node = range.startContainer;
+    if (host === root || /^(TABLE|TBODY|THEAD|TR|UL|OL)$/.test(host.nodeName)) {
+      const kids = host === root ? Array.from(root.children) : [];
+      const at = kids[Math.max(0, range.startOffset - 1)] as
+        | HTMLElement
+        | undefined;
+      const block =
+        at ?? (root.lastElementChild as HTMLElement | null) ?? undefined;
+      if (block && block.tagName !== "TABLE") {
+        range = document.createRange();
+        range.selectNodeContents(block);
+        range.collapse(false);
       }
     }
     const tpl = document.createElement("template");
-    tpl.innerHTML = html;
-    const last = tpl.content.lastElementChild;
-    if (!block || block === root) root.appendChild(tpl.content);
-    else if (!block.textContent?.trim() && !block.querySelector("img,table"))
-      block.replaceWith(tpl.content);
-    else block.after(tpl.content);
-    if (last) {
-      const r = document.createRange();
-      r.selectNodeContents(last);
-      r.collapse(false);
-      sel?.removeAllRanges();
-      sel?.addRange(r);
-    }
-  };
-
-  const insertParsed = (mode: "cursor" | "replace") => {
-    const root = ref.current;
-    if (!root || !importText.trim()) return;
-    const res = parseImport(importText);
-    const before = root.innerHTML;
-    if (mode === "replace") {
-      root.innerHTML = res.html;
-      emit();
-    } else {
-      insertBlocks(res.html);
-      emit();
-    }
-    setImportOpen(false);
-    setImportText("");
-    const s = res.stats;
-    withUndo(
-      `Added ${s.clauses} clause${s.clauses === 1 ? "" : "s"}, ${s.schedules} schedule${s.schedules === 1 ? "" : "s"}` +
-        (s.references
-          ? `, ${s.references} cross-reference${s.references === 1 ? "" : "s"} linked`
-          : "") +
-        ".",
-      before,
-    );
-  };
-
-  const loadImportFile = async (file: File | undefined) => {
-    if (!file) return;
-    setImportText(await file.text());
-  };
-
-  const insertReference = (entry: OutlineEntry) => {
-    restoreSelection();
-    const label = entry.ref || entry.num;
-    document.execCommand(
-      "insertHTML",
-      false,
-      referenceHtml(entry.el, label) + "&nbsp;",
-    );
+    tpl.innerHTML = referenceHtml(entry.el, entry.ref || entry.num);
+    const span = tpl.content.firstElementChild as HTMLElement;
+    const space = document.createTextNode("\u00a0");
+    refSpace.current = space;
+    range.insertNode(space);
+    range.insertNode(span);
+    const after = document.createRange();
+    after.setStartAfter(space);
+    after.collapse(true);
+    caretAfterMenu.current = after;
     emit();
+    readState();
   };
 
-  const goTo = (el: HTMLElement) => {
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-    el.classList.remove("lx-flash");
-    void el.offsetWidth;
-    el.classList.add("lx-flash");
-    setTimeout(() => el.classList.remove("lx-flash"), 1500);
+  // When the cross-reference menu has closed, the caret goes back into the
+  // text, just after the number — so typing carries on from there (and a
+  // space typed next does not land on the menu button instead).
+  const caretAfterMenu = useRef<Range | null>(null);
+  const returnToText = () => {
+    const root = ref.current;
+    const range = caretAfterMenu.current ?? savedRange.current;
+    caretAfterMenu.current = null;
+    if (!root || !range) return;
+    root.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
   };
+
+  const goTo = jumpTo;
 
   // Colours are written as CSS (<span style>) instead of the old <font> tag;
   // styleWithCSS is switched off again so bold/italic stay plain <b>/<i>.
@@ -1088,13 +1053,6 @@ export function RichTextEditor({
         {houseStyle && (
           <>
             <Sep />
-            <ContentsMenu
-              entries={entries}
-              subClauses={subClauses}
-              setSubClauses={setSubClauses}
-              onGo={goTo}
-              btnClass={btn()}
-            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -1110,7 +1068,10 @@ export function RichTextEditor({
               <DropdownMenuContent
                 align="start"
                 className="max-h-72 w-72 overflow-auto"
-                onCloseAutoFocus={(e) => e.preventDefault()}
+                onCloseAutoFocus={(e) => {
+                  e.preventDefault();
+                  returnToText();
+                }}
               >
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
                   Insert a cross-reference
@@ -1139,18 +1100,6 @@ export function RichTextEditor({
             </DropdownMenu>
             <button
               type="button"
-              className={btn()}
-              onMouseDown={keepFocus}
-              onClick={() => {
-                restoreSelection();
-                setImportOpen(true);
-              }}
-              title="Import or paste a contract: the house style is applied"
-            >
-              <ClipboardPaste className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
               className="ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded bg-[#6C5CE7] px-2.5 text-xs font-medium text-white hover:bg-[#5b4bd6]"
               onMouseDown={keepFocus}
               onClick={runFormatDocument}
@@ -1175,7 +1124,7 @@ export function RichTextEditor({
         data-placeholder={
           placeholder ??
           (houseStyle
-            ? "Start with a clause heading: choose “Clause heading” in the paragraph menu, press Enter for 1.1, and Tab to go a level down. Or paste a contract and press Format document."
+            ? "Start with a clause heading: choose “Clause heading” in the paragraph menu, press Enter for 1.1, and Tab to go a level down. Press Format document to tidy pasted text."
             : undefined)
         }
         onFocus={() => {
@@ -1208,32 +1157,28 @@ export function RichTextEditor({
           refreshSoon();
           onChange(root.innerHTML);
         }}
-        onPaste={(e) => {
-          const root = ref.current;
-          if (!houseStyle || !root) return;
-          const text = e.clipboardData.getData("text/plain");
-          const html = e.clipboardData.getData("text/html");
-          const source = /<table/i.test(html) ? html : text;
-          if (!source.trim()) return;
-          e.preventDefault();
-          // a single line goes in as it is; several lines are laid out in the
-          // house style (clauses, sub-clauses, (a), (i)…)
-          const lines = text.split(/\r?\n/).filter((l) => l.trim());
-          if (lines.length > 1 || /<table/i.test(html)) {
-            const before = root.innerHTML;
-            insertBlocks(parseImport(source).html);
-            emit();
-            withUndo("Pasted in the house style.", before);
-          } else {
-            document.execCommand("insertText", false, text);
-            emit();
-          }
-        }}
         onBlur={readState}
         onKeyDown={(e) => {
           const root = ref.current;
           if (!root) return;
           const sel = window.getSelection();
+          const spaceAfterRef = refSpace.current;
+          refSpace.current = null;
+          if (
+            e.key === " " &&
+            spaceAfterRef?.isConnected &&
+            sel?.isCollapsed &&
+            sel.anchorNode === spaceAfterRef.parentNode &&
+            sel.anchorOffset ===
+              Array.prototype.indexOf.call(
+                spaceAfterRef.parentNode?.childNodes,
+                spaceAfterRef,
+              ) +
+                1
+          ) {
+            e.preventDefault();
+            return;
+          }
           const ctx = tableContext(sel?.anchorNode ?? null, root);
           // Tab / Shift+Tab move between table cells (and add a row at the end)
           if (e.key === "Tab" && ctx) {
@@ -1312,49 +1257,6 @@ export function RichTextEditor({
         </div>
       )}
 
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Import or paste a contract</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Paste the text of a contract, or open a .txt or .html file. Clause
-            numbers typed in the text (1.1, (a), (i)) become automatic
-            numbering, schedules start on a new page, defined terms are put in
-            bold and "Clause 4.2" becomes a cross-reference that follows the
-            clause.
-          </p>
-          <Textarea
-            rows={12}
-            value={importText}
-            onChange={(e) => setImportText(e.target.value)}
-            placeholder="Paste the contract text here…"
-            className="font-mono text-xs"
-          />
-          <input
-            type="file"
-            accept=".txt,.html,.htm,text/plain,text/html"
-            className="text-xs"
-            onChange={(e) => loadImportFile(e.target.files?.[0])}
-          />
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button
-              variant="outline"
-              disabled={!importText.trim()}
-              onClick={() => insertParsed("cursor")}
-            >
-              Insert at the cursor
-            </Button>
-            <Button
-              disabled={!importText.trim()}
-              onClick={() => insertParsed("replace")}
-            >
-              Replace the document
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={tableOpen} onOpenChange={setTableOpen}>
         <DialogContent className="max-w-xs">
           <DialogHeader>
@@ -1427,76 +1329,6 @@ export function RichTextEditor({
         }
       `}</style>
     </div>
-  );
-}
-
-// The document's clause headings and schedules, to jump around a long contract.
-function ContentsMenu({
-  entries,
-  subClauses,
-  setSubClauses,
-  onGo,
-  btnClass,
-}: {
-  entries: OutlineEntry[];
-  subClauses: boolean;
-  setSubClauses: (v: boolean) => void;
-  onGo: (el: HTMLElement) => void;
-  btnClass: string;
-}) {
-  const list = outline(entries, subClauses);
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={btnClass}
-          onMouseDown={(e) => e.preventDefault()}
-          title="Contents: jump to a clause or schedule"
-        >
-          <ListTree className="h-4 w-4" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-80 p-0"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <div className="flex items-center justify-between border-b px-3 py-2">
-          <span className="text-sm font-medium">Contents</span>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Show sub-clauses
-            <Switch checked={subClauses} onCheckedChange={setSubClauses} />
-          </label>
-        </div>
-        <div className="max-h-72 overflow-auto py-1">
-          {list.length === 0 && (
-            <p className="px-3 py-2 text-xs text-muted-foreground">
-              No clause headings yet. Choose "Clause heading" in the paragraph
-              type menu, or use Format document on a pasted contract.
-            </p>
-          )}
-          {list.map((e, i) => (
-            <button
-              key={i}
-              type="button"
-              className={cn(
-                "flex w-full gap-2 px-3 py-1 text-left text-xs hover:bg-muted",
-                e.kind === "c1" && "pl-7 text-muted-foreground",
-                (e.kind === "h" || e.kind === "sch") && "font-medium",
-              )}
-              onClick={() => onGo(e.el)}
-            >
-              <span className="shrink-0">{e.num}</span>
-              <span className="truncate ">
-                {e.kind === "c1" ? e.text.slice(0, 60) : e.text.toUpperCase()}
-              </span>
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { assemblePolicy } from "@/lib/grc/policy-house";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -181,12 +182,16 @@ export default function PolicyAckPage() {
                     }
                   }}
                 >
-                  {snap.sections.map((s, i) => (
+                  {assemblePolicy(snap.sections).map((s, i) => (
                     <div key={i}>
-                      <h3 className="font-semibold text-sm mb-1">{s.title}</h3>
+                      {!s.house && (
+                        <h3 className="font-semibold text-sm mb-1">
+                          {s.title}
+                        </h3>
+                      )}
                       <div
-                        className="prose prose-sm max-w-none text-foreground"
-                        dangerouslySetInnerHTML={{ __html: s.content || "" }}
+                        className={`prose prose-sm max-w-none text-foreground ${s.house ? "lx-doc" : ""}`}
+                        dangerouslySetInnerHTML={{ __html: s.html }}
                       />
                     </div>
                   ))}

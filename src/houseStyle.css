@@ -82,6 +82,15 @@ p[data-lx="sch"] {
 }
 [data-lx-ref] {
   border-bottom: 1px dotted #9a92ef;
+  cursor: pointer;
+}
+[data-lx-ref]:hover {
+  background: rgba(108, 92, 231, 0.12);
+}
+/* a clause scrolled to from the contents or a cross-reference stops below the
+   sticky toolbar, not under it */
+[data-lx] {
+  scroll-margin-top: 72px;
 }
 @keyframes lx-flash {
   0% {

@@ -47,6 +47,8 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import { ContentsPanel } from "@/components/ContentsPanel";
+import { assemblePolicy } from "@/lib/grc/policy-house";
 import { MergeFieldsPanel } from "@/components/crm/MergeFieldsPanel";
 import { readMergeFields, setMergeFieldValue } from "@/lib/crm/merge-fields";
 import {
@@ -364,8 +366,8 @@ function policyParts(policy: Policy) {
     !!policy.coverPage &&
     (/<img\b/i.test(policy.coverPage) ||
       !!policy.coverPage.replace(/<[^>]*>/g, "").trim());
-  const sections = [...policy.sections].sort((a, b) => a.order - b.order);
-  const entries = sections.filter((x) => x.title.trim()).map((x) => x.title);
+  const sections = assemblePolicy(policy.sections);
+  const entries = sections.flatMap((x) => x.toc);
   return {
     cover: hasCover ? (policy.coverPage as string) : "",
     toc:
@@ -429,6 +431,9 @@ function EditorTab({
   };
 
   const hasCover = !!policyParts(policy).cover;
+  // the element holding the section being written — the Clauses panel reads
+  // its headings from here
+  const docRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="space-y-3">
@@ -503,9 +508,17 @@ function EditorTab({
           >
             <Plus className="h-4 w-4 mr-1" /> Add section
           </Button>
+          {active && (
+            <ContentsPanel
+              className="mt-3"
+              rootRef={docRef}
+              watch={active.id}
+              title="Clauses"
+            />
+          )}
         </div>
 
-        <div className="min-h-0 overflow-y-auto pr-1">
+        <div ref={docRef} className="min-h-0 overflow-y-auto pr-1">
           {activeId === COVER_ID ? (
             <CoverEditor
               key={`cover:${fieldsVersion}`}
@@ -673,6 +686,7 @@ function PolicyPreviewDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const { cover, toc, sections } = policyParts(policy);
+  const hasHouseToc = sections.some((s) => s.house);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* The header stays put; only the document scrolls. */}
@@ -694,7 +708,9 @@ function PolicyPreviewDialog({
           {toc && (
             <div className="rounded-lg border p-6">
               <h3 className="mb-3 text-base font-semibold">{toc.title}</h3>
-              <ol className="list-decimal space-y-1 pl-5 text-sm">
+              <ol
+                className={`space-y-1 pl-5 text-sm ${hasHouseToc ? "list-none pl-0" : "list-decimal"}`}
+              >
                 {toc.entries.map((t, i) => (
                   <li key={i}>{t}</li>
                 ))}
@@ -703,11 +719,13 @@ function PolicyPreviewDialog({
           )}
           {sections.map((s) => (
             <div key={s.id}>
-              <h3 className="text-base font-semibold mb-2">{s.title}</h3>
+              {!s.house && (
+                <h3 className="text-base font-semibold mb-2">{s.title}</h3>
+              )}
               <div
-                className="prose prose-sm max-w-none text-foreground"
+                className={`prose prose-sm max-w-none text-foreground ${s.house ? "lx-doc" : ""}`}
                 dangerouslySetInnerHTML={{
-                  __html: s.content || "<p><em>No content yet.</em></p>",
+                  __html: s.html || "<p><em>No content yet.</em></p>",
                 }}
               />
             </div>
@@ -840,10 +858,11 @@ async function exportPolicyPdf(policy: Policy): Promise<void> {
       { fullPage: true },
     );
   }
+  const houseToc = sections.some((x) => x.house);
   if (toc) {
     await addPart(
       `<h1 style="font-size:20px;margin:0 0 20px;border-bottom:2px solid ${primary};padding-bottom:8px;width:100%;text-align:left;">${escapeHtml(toc.title)}</h1>
-       <ol style="font-size:14px;line-height:2;margin:0;padding-left:22px;width:100%;text-align:left;">
+       <ol style="font-size:14px;line-height:2;margin:0;padding-left:${houseToc ? 0 : 22}px;width:100%;text-align:left;${houseToc ? "list-style:none;" : ""}">
          ${toc.entries.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
        </ol>`,
     );
@@ -858,10 +877,11 @@ async function exportPolicyPdf(policy: Policy): Promise<void> {
       Version ${escapeHtml(policy.version)} · Owner: ${escapeHtml(policy.owner || "—")} · Approval authority: ${escapeHtml(policy.approvalAuthority || "—")}
     </p>
     ${sections
-      .map(
-        (s) =>
-          `<h2 style="font-size:15px;margin:20px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px;">${escapeHtml(s.title)}</h2>
-           <div style="font-size:12px;line-height:1.65;">${s.content || "<p style='color:#999'>No content.</p>"}</div>`,
+      .map((s) =>
+        s.house
+          ? `<div class="lx-doc" style="font-size:11pt;line-height:1.15;">${s.html}</div>`
+          : `<h2 style="font-size:15px;margin:20px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px;">${escapeHtml(s.title)}</h2>
+           <div style="font-size:12px;line-height:1.65;">${s.html || "<p style='color:#999'>No content.</p>"}</div>`,
       )
       .join("")}
   `);
@@ -988,6 +1008,7 @@ function SectionEditor({
         </div>
         <div className="contract-doc">
           <RichTextEditor
+            houseStyle
             value={content}
             onChange={handleContentChange}
             minHeight={300}

@@ -1,5 +1,5 @@
 import { defaultCurrency } from "@/lib/currency";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { MergeFieldsPanel } from "@/components/crm/MergeFieldsPanel";
 import ContractVariations from "@/components/crm/ContractVariations";
 import { hasBareTokens } from "@/lib/crm/merge-fields";
@@ -66,6 +66,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { CommentThread } from "@/components/crm/CommentThread";
 import { StructuredBodyEditor } from "@/components/crm/StructuredBodyEditor";
+import { ContentsPanel } from "@/components/ContentsPanel";
 import { fetchEmployees } from "@/lib/hr/hr-api";
 import {
   fetchContract,
@@ -431,6 +432,9 @@ export default function ContractDetail() {
   const [cpOpen, setCpOpen] = useState(false);
   const [cpForm, setCpForm] = useState({ label: "", detail: "" });
 
+  // the element holding the document (the editor while editing, the page
+  // otherwise) — the Contents panel reads its headings from here
+  const docRef = useRef<HTMLDivElement>(null);
   const outline = useMemo(
     () => outlineFrom(contract?.renderedBody ?? ""),
     [contract?.renderedBody],
@@ -903,31 +907,11 @@ export default function ContractDetail() {
           <div className="grid gap-4 xl:h-[calc(100vh-14rem)] xl:min-h-[480px] xl:grid-cols-[220px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
             {/* Contents */}
             <div className="space-y-4 xl:min-h-0 xl:overflow-y-auto">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Contents
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-1 pt-0">
-                  {outline.length ? (
-                    outline.map((o, i) => (
-                      <p
-                        key={i}
-                        className={`truncate rounded px-2 py-1 text-xs hover:bg-muted ${
-                          o.sub ? "pl-5 text-muted-foreground" : "font-medium"
-                        }`}
-                      >
-                        {o.label}
-                      </p>
-                    ))
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Numbered clauses appear here as the document is drafted.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
+              <ContentsPanel
+                rootRef={docRef}
+                watch={`${editing}:${canEditBody}:${liveBody.length > 0}`}
+                fallback={outline}
+              />
             </div>
 
             {/* Document */}
@@ -1005,7 +989,10 @@ export default function ContractDetail() {
                   )}
                 </div>
               </CardHeader>
-              <CardContent className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+              <CardContent
+                ref={docRef}
+                className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+              >
                 {canEditBody && editing ? (
                   <div className="contract-doc">
                     <StructuredBodyEditor

@@ -42,6 +42,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import { ContentsPanel } from "@/components/ContentsPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import ContractVariations from "@/components/crm/ContractVariations";
 import DealContractRedline from "@/components/grc/DealContractRedline";
@@ -740,6 +741,9 @@ function EditTab({
   const [commentInternal, setCommentInternal] = useState(false);
   const [showTracker, setShowTracker] = useState(true);
   const [flash, setFlash] = useState<number | null>(null);
+  // the clauses of a house-style contract are listed beside the text
+  const docRef = useRef<HTMLDivElement>(null);
+  const hasHouse = contract.sections.some((s) => /data-lx="/.test(s.body));
   const actions = useCommentActions(deal, contract, onChanged);
   const { open: openComments_n } = commentCounts(contract);
 
@@ -806,9 +810,22 @@ function EditTab({
 
   return (
     <div
-      className={`mx-auto grid gap-4 ${showTracker ? "max-w-6xl lg:grid-cols-[minmax(0,1fr)_340px]" : "max-w-4xl"}`}
+      className={`mx-auto grid gap-4 ${
+        hasHouse
+          ? showTracker
+            ? "max-w-7xl lg:grid-cols-[210px_minmax(0,1fr)_340px]"
+            : "max-w-5xl lg:grid-cols-[210px_minmax(0,1fr)]"
+          : showTracker
+            ? "max-w-6xl lg:grid-cols-[minmax(0,1fr)_340px]"
+            : "max-w-4xl"
+      }`}
     >
-      <div className="min-w-0 space-y-3">
+      {hasHouse && (
+        <aside className="lg:sticky lg:top-0 lg:max-h-[calc(100vh-12rem)] lg:self-start lg:overflow-y-auto">
+          <ContentsPanel rootRef={docRef} watch={contract.sections.length} />
+        </aside>
+      )}
+      <div ref={docRef} className="min-w-0 space-y-3">
         <div className="flex justify-end">
           <Button
             size="sm"
@@ -910,6 +927,7 @@ function EditTab({
                 With fields filled in
               </p>
               <div
+                data-contents-skip
                 className={`${DOC_CLASSES} text-muted-foreground`}
                 dangerouslySetInnerHTML={{
                   __html: highlightMissing(s.renderedBody ?? s.body, labels),

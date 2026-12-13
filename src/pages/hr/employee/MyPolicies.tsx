@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { assemblePolicy } from "@/lib/grc/policy-house";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -329,12 +330,14 @@ function ReadPolicyDialog({
           </p>
         ) : (
           <div className="space-y-6">
-            {sections.map((s) => (
+            {assemblePolicy(sections).map((s) => (
               <div key={s.id}>
-                <h3 className="font-semibold text-sm mb-2">{s.title}</h3>
+                {!s.house && (
+                  <h3 className="font-semibold text-sm mb-2">{s.title}</h3>
+                )}
                 <div
-                  className="prose prose-sm max-w-none text-foreground"
-                  dangerouslySetInnerHTML={{ __html: s.content || "" }}
+                  className={`prose prose-sm max-w-none text-foreground ${s.house ? "lx-doc" : ""}`}
+                  dangerouslySetInnerHTML={{ __html: s.html }}
                 />
               </div>
             ))}
