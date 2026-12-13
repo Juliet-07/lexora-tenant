@@ -61,12 +61,18 @@ import {
   Send,
   ShieldCheck,
   Users,
+  Trash2,
   X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { CommentThread } from "@/components/crm/CommentThread";
 import { StructuredBodyEditor } from "@/components/crm/StructuredBodyEditor";
 import { ContentsPanel } from "@/components/ContentsPanel";
+import {
+  DeleteContractDialog,
+  EditContractSetupDialog,
+} from "@/components/crm/ContractSetupDialogs";
+import { useAuth } from "@/contexts/AuthContext";
 import { fetchEmployees } from "@/lib/hr/hr-api";
 import {
   fetchContract,
@@ -164,6 +170,11 @@ export default function ContractDetail() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { user } = useAuth();
+  // Deleting a contract is for the firm's owner only.
+  const isOwner = user?.userType === "tenant";
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const onErr = (title: string) => (err: any) =>
     toast({
@@ -617,6 +628,16 @@ export default function ContractDetail() {
             >
               <Download className="mr-2 h-4 w-4" /> Export
             </Button>
+            {isOwner && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" /> Delete
+              </Button>
+            )}
             {contract.signatureStatus === "countersigned" && (
               <Button
                 variant="outline"
@@ -689,8 +710,16 @@ export default function ContractDetail() {
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader className="pb-2">
+              <CardHeader className="flex-row items-center justify-between pb-2">
                 <SectionTitle icon={FileText}>Contract details</SectionTitle>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title="Edit contract setup"
+                  onClick={() => setSetupOpen(true)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent className="pt-0">
                 <KV k="Reference" v={contract.ref} />
@@ -710,7 +739,22 @@ export default function ContractDetail() {
                     )
                   }
                 />
-                <KV k="Value" v={money(contract.value, contract.currency)} />
+                <KV
+                  k="Value"
+                  v={
+                    contract.value > 0 ? (
+                      money(contract.value, contract.currency)
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-primary underline-offset-2 hover:underline"
+                        onClick={() => setSetupOpen(true)}
+                      >
+                        Not set — add value
+                      </button>
+                    )
+                  }
+                />
                 <KV k="Stage" v={<Badge>{contract.stage}</Badge>} />
                 <KV
                   k="Template used"
@@ -733,8 +777,16 @@ export default function ContractDetail() {
             </Card>
 
             <Card>
-              <CardHeader className="pb-2">
+              <CardHeader className="flex-row items-center justify-between pb-2">
                 <SectionTitle icon={Users}>Parties</SectionTitle>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title="Edit contract setup"
+                  onClick={() => setSetupOpen(true)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
                 <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
@@ -774,8 +826,16 @@ export default function ContractDetail() {
             </Card>
 
             <Card>
-              <CardHeader className="pb-2">
+              <CardHeader className="flex-row items-center justify-between pb-2">
                 <SectionTitle icon={CalendarClock}>Key dates</SectionTitle>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title="Edit contract setup"
+                  onClick={() => setSetupOpen(true)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent className="pt-0">
                 <KV k="Executed on" v={fmt(contract.executedOn)} />
@@ -1911,6 +1971,21 @@ export default function ContractDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <EditContractSetupDialog
+        contract={contract}
+        open={setupOpen}
+        onOpenChange={setSetupOpen}
+        onSaved={invalidate}
+      />
+      {isOwner && (
+        <DeleteContractDialog
+          contractId={contract._id}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          redirectTo="/crm/contracts"
+        />
+      )}
 
       <Dialog open={governanceOpen} onOpenChange={setGovernanceOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">

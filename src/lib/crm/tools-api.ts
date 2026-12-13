@@ -141,6 +141,15 @@ export interface Contract {
   // Real link back to the vendor this contract is with — set only
   // by the vendor-management flow.
   vendorId?: string | null;
+  // Party details used in the document (set up with the contract).
+  clientRepresentativeName?: string;
+  clientRepresentativeTitle?: string;
+  clientRegisteredAddress?: string;
+  clientJurisdiction?: string;
+  leadProfessionalName?: string;
+  leadProfessionalTitle?: string;
+  tenantRegisteredAddress?: string;
+  tenantCompanyJurisdiction?: string;
   mandateId: string | null;
   mandateName: string;
   rounds: NegotiationRound[];
@@ -327,6 +336,64 @@ export const setObligationDone = async (
       done,
     }),
   );
+
+// ── Contract setup (parties, value, dates) ──────────────────────
+export interface ContractSetupInput {
+  title?: string;
+  partyType?: "client" | "vendor" | "external";
+  clientId?: string;
+  vendorId?: string;
+  counterparty?: string;
+  counterpartyEmail?: string;
+  clientRepresentativeName?: string;
+  clientRepresentativeTitle?: string;
+  clientRegisteredAddress?: string;
+  clientJurisdiction?: string;
+  leadProfessionalName?: string;
+  leadProfessionalTitle?: string;
+  tenantRegisteredAddress?: string;
+  tenantCompanyJurisdiction?: string;
+  value?: number;
+  currency?: string;
+  effectiveOn?: string;
+  expiresOn?: string;
+  autoRenew?: boolean;
+  noticeDays?: number;
+  owner?: string;
+}
+export const updateContractSetup = async (
+  id: string,
+  dto: ContractSetupInput,
+): Promise<SignableContract> =>
+  unwrap(await api.patch(`/tools/contracts/${id}/setup`, dto));
+
+// What deleting a contract takes with it — shown before confirming.
+export interface ContractDeleteImpact {
+  ref: string;
+  title: string;
+  stage: string;
+  signatureStatus: string;
+  signed: boolean;
+  active: boolean;
+  origin: string;
+  removes: {
+    contract: number;
+    obligations: number;
+    negotiationRounds: number;
+    variations: number;
+    signingLinks: number;
+    comments: number;
+    notifications: number;
+  };
+  detaches: { boardMembers: number };
+}
+export const fetchContractDeleteImpact = async (
+  id: string,
+): Promise<ContractDeleteImpact> =>
+  unwrap(await api.get(`/tools/contracts/${id}/delete-impact`));
+export const deleteContract = async (id: string): Promise<void> => {
+  await api.delete(`/tools/contracts/${id}`);
+};
 
 // ── Governance panel ────────────────────────────────────────────
 export const updateContractGovernance = async (

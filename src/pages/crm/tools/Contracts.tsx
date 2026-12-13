@@ -62,6 +62,7 @@ import { ApprovalBadge } from "@/components/approvals/ApprovalTracker";
 import { ApprovalWorkflowDialog } from "@/components/approvals/ApprovalWorkflowDialog";
 import { fetchApprovalWorkflow, runOf } from "@/lib/approvals-api";
 import { useAuth } from "@/contexts/AuthContext";
+import { DeleteContractDialog } from "@/components/crm/ContractSetupDialogs";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { CategoryRow } from "@/components/crm/case/CaseListTabs";
 
@@ -127,6 +128,8 @@ export default function Contracts() {
   const { user } = useAuth();
   const isOwner = user?.userType === "tenant";
   const [chainOpen, setChainOpen] = useState(false);
+  // contract picked for deletion from the register (owner only)
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const { data: workflow } = useQuery({
     queryKey: ["approval-workflow", "crm_contracts"],
     queryFn: () => fetchApprovalWorkflow("crm_contracts"),
@@ -539,6 +542,7 @@ export default function Contracts() {
                     <TableHead>Expiry</TableHead>
                     <TableHead>Owner</TableHead>
                     <TableHead className="text-right">Value</TableHead>
+                    {isOwner && <TableHead className="w-10" />}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -578,12 +582,30 @@ export default function Contracts() {
                       <TableCell className="text-right text-sm">
                         {money(c.value, c.currency)}
                       </TableCell>
+                      {isOwner && (
+                        <TableCell className="text-right">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Delete contract"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteId(c._id);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                   {!filtered.length && (
                     <TableRow>
                       <TableCell
-                        colSpan={workflow?.configured ? 7 : 6}
+                        colSpan={
+                          (workflow?.configured ? 7 : 6) + (isOwner ? 1 : 0)
+                        }
                         className="py-8 text-center text-sm text-muted-foreground"
                       >
                         {list.length
@@ -1224,6 +1246,13 @@ export default function Contracts() {
           )}
         </DialogContent>
       </Dialog>
+      {isOwner && (
+        <DeleteContractDialog
+          contractId={deleteId ?? ""}
+          open={!!deleteId}
+          onOpenChange={(o) => !o && setDeleteId(null)}
+        />
+      )}
       {isOwner && (
         <ApprovalWorkflowDialog
           area="crm_contracts"

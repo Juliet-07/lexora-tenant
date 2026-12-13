@@ -65,11 +65,14 @@ export function ContractPartyFields({
   onChange,
   clients,
   mandates,
+  hideMandate = false,
 }: {
   value: PartyDraft;
   onChange: (next: PartyDraft) => void;
   clients: { id: string; label: string }[];
   mandates: { id: string; name: string }[];
+  // The mandate link is chosen when a contract is created, not edited later.
+  hideMandate?: boolean;
 }) {
   // The vendor register. Only fetched once someone actually picks Vendor.
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery({
@@ -126,25 +129,27 @@ export function ContractPartyFields({
               dashboard.
             </p>
           </div>
-          <div>
-            <Label>Linked mandate (optional)</Label>
-            <Select
-              value={value.mandateId || "none"}
-              onValueChange={(v) => set({ mandateId: v === "none" ? "" : v })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {mandates.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {!hideMandate && (
+            <div>
+              <Label>Linked mandate (optional)</Label>
+              <Select
+                value={value.mandateId || "none"}
+                onValueChange={(v) => set({ mandateId: v === "none" ? "" : v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {mandates.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </>
       )}
 
