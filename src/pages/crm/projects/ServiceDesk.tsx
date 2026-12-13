@@ -56,6 +56,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { fetchEmployees, fetchTeams } from "@/lib/hr/hr-api";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import {
+  AttachmentLinks,
+  AttachmentPicker,
+} from "@/components/support/TicketAttachments";
 import { EscalationPanel } from "@/components/support/EscalationPanel";
 import {
   fetchTickets,
@@ -135,6 +139,7 @@ export default function ServiceDesk() {
   const selected = list.find((t) => t._id === selectedId) ?? null;
   const [statusFilter, setStatusFilter] = useState("all");
   const [note, setNote] = useState("");
+  const [noteFiles, setNoteFiles] = useState<File[]>([]);
   const [internal, setInternal] = useState(true);
 
   // ── Knowledge base — now real ──────────────────────────────
@@ -282,10 +287,12 @@ export default function ServiceDesk() {
     onError: onErr("Failed to update status"),
   });
   const noteMut = useMutation({
-    mutationFn: () => addTicketNote(selected!._id, "You", note, internal),
+    mutationFn: () =>
+      addTicketNote(selected!._id, "You", note, internal, noteFiles),
     onSuccess: () => {
       invalidate();
       setNote("");
+      setNoteFiles([]);
     },
     onError: onErr("Failed to post note"),
   });
@@ -668,6 +675,7 @@ export default function ServiceDesk() {
                   </div>
                 )}
                 <p className="text-sm">{selected.description}</p>
+                <AttachmentLinks attachments={selected.attachments} />
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -806,7 +814,8 @@ export default function ServiceDesk() {
                           {n.internal ? "Internal note" : "Client-facing"}
                         </Badge>
                       </div>
-                      <p className="text-sm">{n.body}</p>
+                      {n.body && <p className="text-sm">{n.body}</p>}
+                      <AttachmentLinks attachments={n.attachments} />
                       <p className="text-xs text-muted-foreground">
                         {new Date(n.at).toLocaleString()}
                       </p>
@@ -817,6 +826,11 @@ export default function ServiceDesk() {
                     placeholder="Add a note…"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
+                  />
+                  <AttachmentPicker
+                    files={noteFiles}
+                    onChange={setNoteFiles}
+                    disabled={noteMut.isPending}
                   />
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2">
@@ -830,7 +844,9 @@ export default function ServiceDesk() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={!note.trim() || noteMut.isPending}
+                      disabled={
+                        (!note.trim() && !noteFiles.length) || noteMut.isPending
+                      }
                       onClick={() => noteMut.mutate()}
                     >
                       Post

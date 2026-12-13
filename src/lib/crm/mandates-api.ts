@@ -486,6 +486,12 @@ export const deleteWorkspaceNote = async (
   await api.delete(`/crm/mandates/${mandateId}/notes/${noteId}`);
 };
 
+// The firm's private filing folder inside a mandate's documents. The server
+// never shows it, or anything in it, to the client.
+export const INTERNAL_FOLDER = "Internal filing";
+export const isInternalFolder = (f?: string | null) =>
+  (f ?? "").trim().toLowerCase() === INTERNAL_FOLDER.toLowerCase();
+
 export const fetchFolders = async (mandateId: string): Promise<string[]> => {
   const res = await api.get(`/crm/mandates/${mandateId}/folders`);
   const d = unwrap(res);

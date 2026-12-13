@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   FileText,
   Users,
+  Briefcase,
   Bell,
   Loader2,
 } from "lucide-react";
@@ -41,6 +42,7 @@ const TYPES: TenantNotificationType[] = [
   "Compliance",
   "Document",
   "HR",
+  "Project",
   "General",
 ];
 
@@ -51,6 +53,7 @@ const typeIcon: Record<TenantNotificationType, JSX.Element> = {
   Compliance: <ShieldAlert className="h-4 w-4 text-destructive" />,
   Document: <FileText className="h-4 w-4 text-primary" />,
   HR: <Users className="h-4 w-4 text-muted-foreground" />,
+  Project: <Briefcase className="h-4 w-4 text-primary" />,
   General: <Bell className="h-4 w-4 text-muted-foreground" />,
 };
 

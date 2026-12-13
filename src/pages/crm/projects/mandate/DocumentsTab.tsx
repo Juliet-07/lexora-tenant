@@ -34,6 +34,7 @@ import {
   Upload,
   Inbox,
   FileText,
+  Lock,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -44,6 +45,8 @@ import {
   uploadDocument,
   fileClientDocument,
   resolveMandateFileUrl,
+  isInternalFolder,
+  INTERNAL_FOLDER,
   type Mandate,
 } from "@/lib/crm/mandates-api";
 import {
@@ -119,18 +122,27 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
       }),
   });
   const fileMut = useMutation({
-    mutationFn: (docId: string) =>
-      fileClientDocument(mandate._id, docId, "Client submissions"),
+    mutationFn: ({ docId, to }: { docId: string; to: string }) =>
+      fileClientDocument(mandate._id, docId, to),
     onSuccess: (doc) => {
       invalidateAll();
       toast({
         title: "Filed",
-        description: `${doc.name} filed into Client submissions.`,
+        description: isInternalFolder(doc.folder)
+          ? `${doc.name} filed into Internal filing — the client can no longer see it.`
+          : `${doc.name} filed into ${doc.folder}.`,
       });
     },
   });
 
-  const countIn = (f: string) => allDocs.filter((d) => d.folder === f).length;
+  const countIn = (f: string) =>
+    allDocs.filter((d) =>
+      isInternalFolder(f) ? isInternalFolder(d.folder) : d.folder === f,
+    ).length;
+  // the internal folder is pinned first so it is always easy to find
+  const orderedFolders = [...folders].sort(
+    (a, b) => Number(isInternalFolder(b)) - Number(isInternalFolder(a)),
+  );
 
   if (folder) {
     return (
@@ -138,7 +150,14 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
         <Button variant="ghost" size="sm" onClick={() => setFolder(null)}>
           <ChevronLeft className="mr-1 h-4 w-4" /> All folders
         </Button>
-        <p className="text-sm font-medium">{folder}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">{folder}</p>
+          {isInternalFolder(folder) && (
+            <Badge variant="secondary" className="gap-1 text-[10px]">
+              <Lock className="h-3 w-3" /> Internal — not visible to the client
+            </Badge>
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -235,14 +254,32 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
                     {(d.size / 1024).toFixed(0)} KB
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={fileMut.isPending}
-                  onClick={() => fileMut.mutate(d._id)}
-                >
-                  Accept &amp; file
-                </Button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={fileMut.isPending}
+                    onClick={() =>
+                      fileMut.mutate({
+                        docId: d._id,
+                        to: "Client submissions",
+                      })
+                    }
+                  >
+                    Accept &amp; file
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={fileMut.isPending}
+                    title="File it privately — the client will no longer see it"
+                    onClick={() =>
+                      fileMut.mutate({ docId: d._id, to: INTERNAL_FOLDER })
+                    }
+                  >
+                    <Lock className="mr-1 h-3.5 w-3.5" /> File internally
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>
@@ -250,23 +287,33 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {folders.map((f) => (
-          <Card
-            key={f}
-            className="cursor-pointer transition hover:shadow-md"
-            onClick={() => setFolder(f)}
-          >
-            <CardContent className="flex items-center gap-3 p-4">
-              <FolderOpen className="h-6 w-6 text-primary" />
-              <div>
-                <p className="text-sm font-medium">{f}</p>
-                <p className="text-xs text-muted-foreground">
-                  {countIn(f)} document{countIn(f) === 1 ? "" : "s"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        {orderedFolders.map((f) => {
+          const internal = isInternalFolder(f);
+          return (
+            <Card
+              key={f}
+              className={`cursor-pointer transition hover:shadow-md ${
+                internal ? "border-dashed border-primary/50 bg-primary/5" : ""
+              }`}
+              onClick={() => setFolder(f)}
+            >
+              <CardContent className="flex items-center gap-3 p-4">
+                {internal ? (
+                  <Lock className="h-6 w-6 text-primary" />
+                ) : (
+                  <FolderOpen className="h-6 w-6 text-primary" />
+                )}
+                <div>
+                  <p className="text-sm font-medium">{f}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {countIn(f)} document{countIn(f) === 1 ? "" : "s"}
+                    {internal && " · hidden from client"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       <Dialog open={openNewFolder} onOpenChange={setOpenNewFolder}>
@@ -279,6 +326,10 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
           />
+          <p className="text-xs text-muted-foreground">
+            New folders are visible to the client. For private filing use the “
+            {INTERNAL_FOLDER}” folder.
+          </p>
           <DialogFooter>
             <Button
               disabled={folderMut.isPending || !newFolderName.trim()}
@@ -310,15 +361,21 @@ export function DocumentsTab({ mandate }: { mandate: Mandate }) {
                   <SelectValue placeholder="Select folder..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {folders.map((f) => (
+                  {orderedFolders.map((f) => (
                     <SelectItem key={f} value={f}>
-                      {f}
+                      {isInternalFolder(f) ? `${f} (hidden from client)` : f}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
+          {isInternalFolder(uploadFolder) && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lock className="h-3 w-3" /> Only your team will see this
+              document.
+            </p>
+          )}
           <DialogFooter>
             <Button
               disabled={uploadMut.isPending || !uploadFile || !uploadFolder}

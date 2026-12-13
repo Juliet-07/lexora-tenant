@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   FileText,
   Users,
+  Briefcase,
   ExternalLink,
   Loader2,
   Volume2,
@@ -44,6 +45,7 @@ const typeIcon: Record<TenantNotificationType, JSX.Element> = {
   Compliance: <ShieldAlert className="h-4 w-4 text-destructive" />,
   Document: <FileText className="h-4 w-4 text-primary" />,
   HR: <Users className="h-4 w-4 text-muted-foreground" />,
+  Project: <Briefcase className="h-4 w-4 text-primary" />,
   General: <Bell className="h-4 w-4 text-muted-foreground" />,
 };
 
@@ -69,7 +71,10 @@ export function NotificationBell() {
   const { data: unread } = useQuery({
     queryKey: ["tenant-notifications-unread"],
     queryFn: fetchUnreadCount,
-    refetchInterval: 60_000,
+    // Quick enough that a client's message is heard within seconds, and
+    // checked again the moment the person returns to the tab.
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
   const unreadCount = unread?.count ?? 0;
 

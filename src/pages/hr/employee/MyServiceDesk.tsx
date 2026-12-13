@@ -39,6 +39,10 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
+  AttachmentLinks,
+  AttachmentPicker,
+} from "@/components/support/TicketAttachments";
+import {
   fetchMyTickets,
   setMyTicketStatus,
   addMyTicketNote,
@@ -86,6 +90,7 @@ export default function MyServiceDesk() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = mine.find((t) => t._id === selectedId) ?? null;
   const [note, setNote] = useState("");
+  const [noteFiles, setNoteFiles] = useState<File[]>([]);
   const [internal, setInternal] = useState(true);
 
   const { data: kbArticles = [] } = useQuery({
@@ -149,10 +154,12 @@ export default function MyServiceDesk() {
     onError: onErr("Failed to update status"),
   });
   const noteMut = useMutation({
-    mutationFn: () => addMyTicketNote(selected!._id, "You", note, internal),
+    mutationFn: () =>
+      addMyTicketNote(selected!._id, "You", note, internal, noteFiles),
     onSuccess: () => {
       invalidate();
       setNote("");
+      setNoteFiles([]);
       toast({
         title: internal ? "Internal note added" : "Reply sent to client",
       });
@@ -348,6 +355,7 @@ export default function MyServiceDesk() {
               </SheetHeader>
               <div className="mt-4 space-y-4">
                 <p className="text-sm">{selected.description}</p>
+                <AttachmentLinks attachments={selected.attachments} />
 
                 <div>
                   <Label className="text-xs">Status</Label>
@@ -435,7 +443,8 @@ export default function MyServiceDesk() {
                           {n.internal ? "Internal note" : "Client-facing"}
                         </Badge>
                       </div>
-                      <p className="text-sm">{n.body}</p>
+                      {n.body && <p className="text-sm">{n.body}</p>}
+                      <AttachmentLinks attachments={n.attachments} />
                       <p className="text-xs text-muted-foreground">
                         {new Date(n.at).toLocaleString()}
                       </p>
@@ -446,6 +455,11 @@ export default function MyServiceDesk() {
                     placeholder="Reply to the client or add an internal note…"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
+                  />
+                  <AttachmentPicker
+                    files={noteFiles}
+                    onChange={setNoteFiles}
+                    disabled={noteMut.isPending}
                   />
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2">
@@ -459,7 +473,9 @@ export default function MyServiceDesk() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={!note.trim() || noteMut.isPending}
+                      disabled={
+                        (!note.trim() && !noteFiles.length) || noteMut.isPending
+                      }
                       onClick={() => noteMut.mutate()}
                     >
                       Post

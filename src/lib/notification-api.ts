@@ -7,6 +7,7 @@ export type TenantNotificationType =
   | "Compliance"
   | "Document"
   | "HR"
+  | "Project"
   | "General";
 
 export interface TenantNotification {

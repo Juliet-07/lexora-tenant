@@ -23,8 +23,14 @@ function getContext(): AudioContext | null {
   return sharedContext;
 }
 
+// Two things can announce the same message (the bell's unread count and an
+// open conversation refreshing) — one chime is enough.
+let lastPlayedAt = 0;
+
 export function playNotificationSound(): void {
   if (isNotificationSoundMuted()) return;
+  if (Date.now() - lastPlayedAt < 8000) return;
+  lastPlayedAt = Date.now();
 
   const ctx = getContext();
   if (!ctx) return;

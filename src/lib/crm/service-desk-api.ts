@@ -37,12 +37,21 @@ export const TICKET_CATEGORIES = [
   "Other",
 ];
 
+export interface TicketAttachment {
+  _id?: string;
+  name: string;
+  fileUrl: string;
+  size: number;
+  mimeType: string;
+}
+
 export interface TicketNote {
   _id: string;
   author: string;
   internal: boolean;
   body: string;
   at: string;
+  attachments?: TicketAttachment[];
 }
 
 export interface Ticket {
@@ -50,6 +59,7 @@ export interface Ticket {
   ref: string;
   subject: string;
   description: string;
+  attachments?: TicketAttachment[];
   clientUserId: string;
   clientName: string;
   channel: TicketChannel;
@@ -129,17 +139,35 @@ export const updateSlaSettings = async (
   return unwrap(res);
 };
 
+// A note with files travels as multipart/form-data (the "internal" flag is
+// sent as the text "true"/"false" and read back as a boolean by the server);
+// without files it stays plain JSON.
+const noteBody = (
+  author: string,
+  body: string,
+  internal: boolean,
+  files: File[],
+) => {
+  if (!files.length) return { author, body, internal };
+  const form = new FormData();
+  form.append("author", author);
+  form.append("body", body);
+  form.append("internal", String(internal));
+  files.forEach((f) => form.append("files", f));
+  return form;
+};
+
 export const addTicketNote = async (
   id: string,
   author: string,
   body: string,
   internal: boolean,
+  files: File[] = [],
 ): Promise<Ticket> => {
-  const res = await api.post(`/crm/tickets/${id}/notes`, {
-    author,
-    body,
-    internal,
-  });
+  const res = await api.post(
+    `/crm/tickets/${id}/notes`,
+    noteBody(author, body, internal, files),
+  );
   return unwrap(res);
 };
 
@@ -196,12 +224,12 @@ export const addMyTicketNote = async (
   author: string,
   body: string,
   internal: boolean,
+  files: File[] = [],
 ): Promise<Ticket> => {
-  const res = await api.post(`/crm/my-tickets/${id}/notes`, {
-    author,
-    body,
-    internal,
-  });
+  const res = await api.post(
+    `/crm/my-tickets/${id}/notes`,
+    noteBody(author, body, internal, files),
+  );
   return unwrap(res);
 };
 
