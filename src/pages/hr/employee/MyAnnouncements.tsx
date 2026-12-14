@@ -71,12 +71,16 @@ const FILTERS: [MyNoticeFilter, string][] = [
 export default function MyAnnouncements() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
+  // Links from the bell and from the email use ?notice=<id>; the page's own
+  // links use ?id=<id>. Both open that notice, and a linked notice is looked
+  // for under "All" so a filter can't hide it.
+  const linkedId = params.get("notice") || params.get("id");
   const [filter, setFilter] = useState<MyNoticeFilter>(
-    (params.get("filter") as MyNoticeFilter) || "action",
+    (params.get("filter") as MyNoticeFilter) || (linkedId ? "all" : "action"),
   );
-  const [openId, setOpenId] = useState<string | null>(params.get("id"));
+  const [openId, setOpenId] = useState<string | null>(linkedId);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: [MY_NOTICE_KEY, "list", filter],
     queryFn: () => fetchMyNoticeList(filter),
     placeholderData: (p) => p,
@@ -87,6 +91,7 @@ export default function MyAnnouncements() {
   const choose = (id: string | null) => {
     setOpenId(id);
     const next = new URLSearchParams(params);
+    next.delete("notice");
     if (id) next.set("id", id);
     else next.delete("id");
     setParams(next, { replace: true });
@@ -134,7 +139,25 @@ export default function MyAnnouncements() {
               />
             ))}
             {!items.length &&
-              (isLoading ? (
+              (isError ? (
+                <div className="space-y-3 px-6 py-12 text-center">
+                  <p className="text-sm font-medium">
+                    Your announcements could not be loaded.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {errMessage(error) ||
+                      "Check your connection and try again."}
+                  </p>
+                  <Button size="sm" variant="outline" onClick={() => refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              ) : data?.hasProfile === false ? (
+                <Empty icon={Inbox} title="No employee profile">
+                  This login is not linked to an employee profile, so there are
+                  no announcements to show. Ask HR to link your account.
+                </Empty>
+              ) : isLoading ? (
                 <p className="py-12 text-center text-sm text-muted-foreground">
                   Loading…
                 </p>

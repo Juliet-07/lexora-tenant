@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,18 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Loader2, Target, Pencil } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Loader2,
+  Target,
+  Pencil,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   fetchAllKpiTemplates,
@@ -29,6 +40,11 @@ export function KpiTemplatesPanel() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<KpiTemplate | null>(null);
   const [creatingNew, setCreatingNew] = useState(false);
+  // Which templates are open. With a long list everything starts folded so
+  // the page stays short; a short list starts open.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState<"all" | "draft" | "complete">("all");
 
   const { data: templates = [], isLoading } = useQuery({
     queryKey: ["kpi-templates"],
@@ -59,6 +75,25 @@ export function KpiTemplatesPanel() {
       toast.error(err?.response?.data?.message ?? "Failed to save template"),
   });
 
+  const needle = search.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      templates.filter(
+        (t) =>
+          (show === "all" ||
+            (show === "draft" ? t.status === "draft" : t.status !== "draft")) &&
+          (!needle ||
+            t.jobTitle.toLowerCase().includes(needle) ||
+            t.kpis.some((k) => (k.title ?? "").toLowerCase().includes(needle))),
+      ),
+    [templates, show, needle],
+  );
+  const isOpenFn = (id: string) => open[id] ?? templates.length <= 3;
+  const toggle = (id: string) =>
+    setOpen((o) => ({ ...o, [id]: !isOpenFn(id) }));
+  const setAll = (value: boolean) =>
+    setOpen(Object.fromEntries(visible.map((t) => [t._id, value])));
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
@@ -87,74 +122,179 @@ export function KpiTemplatesPanel() {
           </CardContent>
         </Card>
       ) : (
-        templates.map((t) => {
-          const totalWeight = t.kpis.reduce((s, k) => s + k.weight, 0);
-          const isDraft = t.status === "draft";
-          return (
-            <Card key={t._id}>
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Target className="h-4 w-4 text-muted-foreground" />
-                    <h3 className="font-semibold">{t.jobTitle}</h3>
-                    {isDraft && (
-                      <Badge
-                        variant="outline"
-                        className="bg-muted text-muted-foreground"
-                      >
-                        Draft
-                      </Badge>
-                    )}
-                    <Badge
-                      variant="outline"
-                      className={
-                        Math.abs(totalWeight - 1) < 0.01
-                          ? "bg-success/10 text-success border-success/20"
-                          : "bg-warning/10 text-warning border-warning/20"
-                      }
-                    >
-                      {(totalWeight * 100).toFixed(0)}% total
-                    </Badge>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEditing(t)}
-                    >
-                      <Pencil className="h-3.5 w-3.5 mr-1.5" />{" "}
-                      {isDraft ? "Continue" : "Edit"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => deleteMutation.mutate(t._id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {t.kpis.map((k) => (
-                    <div key={k.key} className="border rounded-md p-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">
-                          {k.title || "Untitled KPI"}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {(k.weight * 100).toFixed(0)}%
-                        </span>
-                      </div>
-                      <p className="text-muted-foreground mt-0.5 line-clamp-4 whitespace-pre-line">
-                        {k.performanceStandard}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search job titles or KPIs"
+                className="h-9 pl-8"
+              />
+            </div>
+            <div className="flex rounded-md border p-0.5 text-xs">
+              {(
+                [
+                  ["all", "All"],
+                  ["complete", "Complete"],
+                  ["draft", "Drafts"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  onClick={() => setShow(k)}
+                  className={`rounded px-2.5 py-1.5 font-medium ${
+                    show === k
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {visible.length} of {templates.length} template
+              {templates.length === 1 ? "" : "s"}
+            </span>
+            <div className="ml-auto flex gap-1.5">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setAll(true)}
+                disabled={!visible.length}
+              >
+                <ChevronsUpDown className="mr-1.5 h-3.5 w-3.5" /> Expand all
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setAll(false)}
+                disabled={!visible.length}
+              >
+                <ChevronsDownUp className="mr-1.5 h-3.5 w-3.5" /> Collapse all
+              </Button>
+            </div>
+          </div>
+
+          {!visible.length && (
+            <Card>
+              <CardContent className="p-8 text-center text-sm text-muted-foreground">
+                No templates match your search.
               </CardContent>
             </Card>
-          );
-        })
+          )}
+
+          {visible.map((t) => {
+            const totalWeight = t.kpis.reduce((s, k) => s + k.weight, 0);
+            const isDraft = t.status === "draft";
+            const isOpen = isOpenFn(t._id);
+            return (
+              <Card key={t._id}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggle(t._id)}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      {isOpen ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <Target className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <h3 className="truncate font-semibold">{t.jobTitle}</h3>
+                      {isDraft && (
+                        <Badge
+                          variant="outline"
+                          className="bg-muted text-muted-foreground"
+                        >
+                          Draft
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={
+                          Math.abs(totalWeight - 1) < 0.01
+                            ? "bg-success/10 text-success border-success/20"
+                            : "bg-warning/10 text-warning border-warning/20"
+                        }
+                      >
+                        {(totalWeight * 100).toFixed(0)}% total
+                      </Badge>
+                      <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">
+                        {t.kpis.length} KPI{t.kpis.length === 1 ? "" : "s"}
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditing(t)}
+                      >
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" />{" "}
+                        {isDraft ? "Continue" : "Edit"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Delete ${t.jobTitle}`}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Delete the "${t.jobTitle}" KPI template? Reviews already created are not affected.`,
+                            )
+                          )
+                            deleteMutation.mutate(t._id);
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {!isOpen ? (
+                    // Folded: enough to recognise the template at a glance.
+                    <p className="mt-2 truncate pl-6 text-xs text-muted-foreground">
+                      {t.kpis.length
+                        ? t.kpis
+                            .map(
+                              (k) =>
+                                `${k.title || "Untitled KPI"} ${(k.weight * 100).toFixed(0)}%`,
+                            )
+                            .join(" · ")
+                        : "No KPIs yet"}
+                    </p>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+                      {t.kpis.map((k) => (
+                        <div
+                          key={k.key}
+                          className="rounded-md border p-3 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="text-sm font-medium">
+                              {k.title || "Untitled KPI"}
+                            </span>
+                            <span className="shrink-0 text-muted-foreground">
+                              {(k.weight * 100).toFixed(0)}%
+                            </span>
+                          </div>
+                          <p className="mt-1 whitespace-pre-line text-muted-foreground">
+                            {k.performanceStandard}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </>
       )}
 
       {(editing || creatingNew) && (

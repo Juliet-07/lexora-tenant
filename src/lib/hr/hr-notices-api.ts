@@ -18,7 +18,11 @@ export type NoticeAudienceType =
   | "group"
   | "newjoiners";
 export type RecipientStatus =
-  "acknowledged" | "overdue" | "pending" | "read" | "unread";
+  | "acknowledged"
+  | "overdue"
+  | "pending"
+  | "read"
+  | "unread";
 
 export interface NoticeAudience {
   type: NoticeAudienceType;
@@ -589,6 +593,7 @@ export const fetchMyNoticeList = async (filter: MyNoticeFilter) =>
     counts: Record<MyNoticeFilter, number>;
     items: MyNoticeItem[];
     questionsEnabled: boolean;
+    hasProfile?: boolean;
   }>(await api.get(E, { params: { filter } }));
 export const openMyNotice = async (id: string) =>
   unwrap<MyNoticeDetail>(await api.get(`${E}/${id}`));
