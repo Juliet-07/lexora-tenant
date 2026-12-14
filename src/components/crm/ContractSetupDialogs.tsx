@@ -24,6 +24,11 @@ import {
   type PartyDraft,
 } from "@/components/crm/ContractPartyFields";
 import {
+  DrafterPartyFields,
+  type DrafterDraft,
+} from "@/components/crm/DrafterPartyFields";
+import { effectiveStyleMode } from "@/lib/crm/contract-structure";
+import {
   deleteContract,
   fetchContractDeleteImpact,
   updateContractSetup,
@@ -42,7 +47,18 @@ const partyOf = (c: SignableContract): PartyDraft => ({
   counterpartyEmail: c.counterpartyEmail ?? "",
 });
 
-const draftOf = (c: SignableContract) => ({
+const drafterOf = (c: SignableContract): DrafterDraft => ({
+  tenantIsParty: c.tenantIsParty !== false,
+  secondPartyName: c.secondParty?.name ?? "",
+  secondPartyEmail: c.secondParty?.email ?? "",
+  secondPartyRepresentativeName: c.secondParty?.representativeName ?? "",
+  secondPartyRepresentativeTitle: c.secondParty?.representativeTitle ?? "",
+  secondPartyAddress: c.secondParty?.address ?? "",
+  secondPartyJurisdiction: c.secondParty?.jurisdiction ?? "",
+  showLetterhead: c.showLetterhead !== false,
+});
+
+export const draftOf = (c: SignableContract) => ({
   title: c.title ?? "",
   party: partyOf(c),
   clientRepresentativeName: c.clientRepresentativeName ?? "",
@@ -60,6 +76,8 @@ const draftOf = (c: SignableContract) => ({
   autoRenew: !!c.autoRenew,
   noticeDays: String(c.noticeDays ?? 60),
   owner: c.owner ?? "",
+  drafter: drafterOf(c),
+  styleMode: effectiveStyleMode(c),
 });
 type Draft = ReturnType<typeof draftOf>;
 
@@ -96,6 +114,39 @@ export const setupChanges = (
   if (d.autoRenew !== before.autoRenew) out.autoRenew = d.autoRenew;
   if (Number(d.noticeDays || 0) !== Number(before.noticeDays))
     out.noticeDays = Number(d.noticeDays || 0);
+
+  // who the second side is, and how the PDF is dressed
+  const dr = d.drafter;
+  const br = before.drafter;
+  if (dr.showLetterhead !== br.showLetterhead)
+    out.showLetterhead = dr.showLetterhead;
+  if (d.styleMode !== before.styleMode) out.styleMode = d.styleMode;
+  const secondChanged =
+    dr.tenantIsParty !== br.tenantIsParty ||
+    (!dr.tenantIsParty &&
+      (
+        [
+          "secondPartyName",
+          "secondPartyEmail",
+          "secondPartyRepresentativeName",
+          "secondPartyRepresentativeTitle",
+          "secondPartyAddress",
+          "secondPartyJurisdiction",
+        ] as const
+      ).some((k) => dr[k].trim() !== br[k]));
+  if (secondChanged) {
+    out.tenantIsParty = dr.tenantIsParty;
+    if (!dr.tenantIsParty) {
+      out.secondPartyName = dr.secondPartyName.trim();
+      out.secondPartyEmail = dr.secondPartyEmail.trim();
+      out.secondPartyRepresentativeName =
+        dr.secondPartyRepresentativeName.trim();
+      out.secondPartyRepresentativeTitle =
+        dr.secondPartyRepresentativeTitle.trim();
+      out.secondPartyAddress = dr.secondPartyAddress.trim();
+      out.secondPartyJurisdiction = dr.secondPartyJurisdiction.trim();
+    }
+  }
 
   const p = d.party;
   const b = before.party;
@@ -161,7 +212,21 @@ export function EditContractSetupDialog({
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const changes = setupChanges(contract, draft);
   const dirty = Object.keys(changes).length > 0;
-  const partyOk = partyLocked || partyReady(draft.party);
+  const drafting = !draft.drafter.tenantIsParty;
+  const identityLocked =
+    contract.signatureStatus !== "not_sent" &&
+    contract.signatureStatus !== "declined";
+  const onboardingLinked =
+    contract.origin === "kyc_onboarding" ||
+    (contract.origin as string) === "board_onboarding";
+  const secondLocked = identityLocked || onboardingLinked;
+  const secondOk =
+    !drafting ||
+    (!!draft.drafter.secondPartyName.trim() &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.drafter.secondPartyEmail.trim()));
+  // a house-numbered document cannot be switched back to free text
+  const numbered = /data-lx="/.test(contract.renderedBody ?? "");
+  const partyOk = (partyLocked || partyReady(draft.party)) && secondOk;
 
   const save = useMutation({
     mutationFn: () => updateContractSetup(contract._id, changes),
@@ -266,47 +331,121 @@ export function EditContractSetupDialog({
           </section>
 
           <section className="space-y-3 rounded-lg border p-3">
-            <p className="text-sm font-semibold">
-              Second party ({contract.tenantBusinessName || "your firm"})
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Signatory / lead professional</Label>
-                <Input
-                  value={draft.leadProfessionalName}
-                  onChange={(e) =>
-                    set({ leadProfessionalName: e.target.value })
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">
+                Second party (
+                {drafting
+                  ? draft.drafter.secondPartyName || "the other signatory"
+                  : contract.tenantBusinessName || "your firm"}
+                )
+              </p>
+              <label className="flex items-center gap-2 text-xs">
+                <Switch
+                  checked={drafting}
+                  disabled={secondLocked}
+                  onCheckedChange={(v) =>
+                    set({
+                      drafter: {
+                        ...draft.drafter,
+                        tenantIsParty: !v,
+                        showLetterhead: !v,
+                      },
+                    })
                   }
                 />
-              </div>
-              <div>
-                <Label>Title</Label>
-                <Input
-                  value={draft.leadProfessionalTitle}
-                  onChange={(e) =>
-                    set({ leadProfessionalTitle: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <Label>Registered address</Label>
-                <Input
-                  value={draft.tenantRegisteredAddress}
-                  onChange={(e) =>
-                    set({ tenantRegisteredAddress: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <Label>Jurisdiction</Label>
-                <Input
-                  value={draft.tenantCompanyJurisdiction}
-                  onChange={(e) =>
-                    set({ tenantCompanyJurisdiction: e.target.value })
-                  }
-                />
-              </div>
+                I'm only drafting — my firm is not a party
+              </label>
             </div>
+            {secondLocked && (
+              <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+                {onboardingLinked
+                  ? "This contract belongs to an onboarding, so its parties come from the onboarding record."
+                  : "This contract has been sent for signature, so who the parties are is locked. Decline or recall it first to change it."}
+              </p>
+            )}
+            {drafting ? (
+              <DrafterPartyFields
+                value={draft.drafter}
+                onChange={(drafter) => set({ drafter })}
+                disabled={secondLocked}
+                hideLogo
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Signatory / lead professional</Label>
+                  <Input
+                    value={draft.leadProfessionalName}
+                    onChange={(e) =>
+                      set({ leadProfessionalName: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label>Title</Label>
+                  <Input
+                    value={draft.leadProfessionalTitle}
+                    onChange={(e) =>
+                      set({ leadProfessionalTitle: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label>Registered address</Label>
+                  <Input
+                    value={draft.tenantRegisteredAddress}
+                    onChange={(e) =>
+                      set({ tenantRegisteredAddress: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label>Jurisdiction</Label>
+                  <Input
+                    value={draft.tenantCompanyJurisdiction}
+                    onChange={(e) =>
+                      set({ tenantCompanyJurisdiction: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3 rounded-lg border p-3">
+            <p className="text-sm font-semibold">Look of the document</p>
+            <label className="flex items-start gap-3">
+              <Switch
+                checked={draft.drafter.showLetterhead}
+                onCheckedChange={(v) =>
+                  set({ drafter: { ...draft.drafter, showLetterhead: v } })
+                }
+              />
+              <span className="text-sm">
+                Show my firm's logo and letterhead on the PDF
+                <span className="block text-xs text-muted-foreground">
+                  Turn off for a contract that is not yours: no logo and no firm
+                  name on the pages or footers.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <Switch
+                checked={draft.styleMode === "house"}
+                disabled={draft.styleMode === "free" ? false : numbered}
+                onCheckedChange={(v) =>
+                  set({ styleMode: v ? "house" : "free" })
+                }
+              />
+              <span className="text-sm">
+                Lexora house style in the editor
+                <span className="block text-xs text-muted-foreground">
+                  {numbered && draft.styleMode === "house"
+                    ? "This document is already numbered in house style, so it stays in house style."
+                    : "Off means free drafting: no numbering rules or style warnings."}
+                </span>
+              </span>
+            </label>
           </section>
 
           <section className="space-y-3 rounded-lg border p-3">

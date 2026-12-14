@@ -16,6 +16,7 @@ import {
   Redo2,
   Link2,
   Minus,
+  FileOutput,
   RemoveFormatting,
   Highlighter,
   Baseline,
@@ -642,6 +643,18 @@ export function RichTextEditor({
     setTableOpen(false);
   };
 
+  // A page break the person chooses: everything after it starts on a new
+  // page in the PDF (the engine prints <div data-page-break>).
+  const insertPageBreak = () => {
+    restoreSelection();
+    document.execCommand(
+      "insertHTML",
+      false,
+      '<div data-page-break contenteditable="false"></div><p><br></p>',
+    );
+    emit();
+  };
+
   const withTable = (fn: (ctx: TableContext) => HTMLElement | null | void) => {
     const root = ref.current;
     if (!root) return;
@@ -1040,6 +1053,15 @@ export function RichTextEditor({
           title="Horizontal line"
         >
           <Minus className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          className={btn()}
+          onMouseDown={keepFocus}
+          onClick={insertPageBreak}
+          title="Page break — what follows starts on a new page"
+        >
+          <FileOutput className="h-4 w-4" />
         </button>
         <button
           type="button"

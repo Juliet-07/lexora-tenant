@@ -230,28 +230,55 @@ export const fetchObligationsDue = async (
   const d = unwrap(res);
   return Array.isArray(d) ? d : [];
 };
-export const createContract = async (dto: {
-  title: string;
-  // Either a real client, or both fields below for an external
-  // party — the backend enforces this and derives name/email from
-  // the real client record server-side when clientId is set.
-  clientId?: string;
-  // A registered, approved vendor from the vendor register.
-  vendorId?: string;
-  counterparty?: string;
-  counterpartyEmail?: string;
-  // Worked out by the engine when left out.
-  type?: ContractType;
-  value?: number;
-  currency?: string;
-  expiresOn: string;
-  autoRenew?: boolean;
-  mandateId?: string;
-  mandateName?: string;
-  tenantRegisteredAddress?: string;
-  content?: string;
-}): Promise<SignableContract> =>
-  unwrap(await api.post("/tools/contracts", dto));
+
+// Who the contract is between when the firm is NOT a party (it only drafts
+// it for two other parties), how it is dressed, and how it is edited.
+export interface ContractDrafterInput {
+  tenantIsParty?: boolean;
+  secondPartyName?: string;
+  secondPartyEmail?: string;
+  secondPartyRepresentativeName?: string;
+  secondPartyRepresentativeTitle?: string;
+  secondPartyAddress?: string;
+  secondPartyJurisdiction?: string;
+  showLetterhead?: boolean;
+  styleMode?: "house" | "free";
+}
+export interface ContractSecondParty {
+  name: string;
+  email: string;
+  representativeName: string;
+  representativeTitle: string;
+  address: string;
+  jurisdiction: string;
+}
+
+export const createContract = async (
+  dto: ContractDrafterInput & {
+    title: string;
+    // Either a real client, or both fields below for an external
+    // party — the backend enforces this and derives name/email from
+    // the real client record server-side when clientId is set.
+    clientId?: string;
+    // A registered, approved vendor from the vendor register.
+    vendorId?: string;
+    counterparty?: string;
+    counterpartyEmail?: string;
+    // Worked out by the engine when left out.
+    type?: ContractType;
+    value?: number;
+    currency?: string;
+    expiresOn: string;
+    autoRenew?: boolean;
+    mandateId?: string;
+    mandateName?: string;
+    tenantRegisteredAddress?: string;
+    content?: string;
+    // a cover page and / or a contents page in front of the text
+    withCover?: boolean;
+    withContents?: boolean;
+  },
+): Promise<SignableContract> => unwrap(await api.post("/tools/contracts", dto));
 export const advanceContractStage = async (id: string): Promise<Contract> =>
   unwrap(await api.post(`/tools/contracts/${id}/advance`));
 export const initiateRenewal = async (id: string): Promise<Contract> =>
@@ -338,7 +365,7 @@ export const setObligationDone = async (
   );
 
 // ── Contract setup (parties, value, dates) ──────────────────────
-export interface ContractSetupInput {
+export interface ContractSetupInput extends ContractDrafterInput {
   title?: string;
   partyType?: "client" | "vendor" | "external";
   clientId?: string;
@@ -1093,43 +1120,50 @@ export interface SignableContract extends Contract {
   signedCopySentAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
+  // false = the firm only drafted this for two other parties
+  tenantIsParty?: boolean;
+  secondParty?: ContractSecondParty | null;
+  showLetterhead?: boolean;
+  styleMode?: "house" | "free" | null;
 }
 
-export const generateContractFromTemplate = async (dto: {
-  templateId: string;
-  templateSource: "platform" | "tenant";
-  title: string;
-  // No longer asked on the form — the engine works it out from the template
-  // and the party when it is left out.
-  type?: ContractType;
-  clientId?: string;
-  vendorId?: string;
-  counterparty?: string;
-  counterpartyEmail?: string;
-  value?: number;
-  currency?: string;
-  // Free-text scope of work / deliverables, one item per line —
-  // merged into the drafted document as {{scopeOfWork}} (a real
-  // numbered list) when the template references it.
-  scopeOfWork?: string;
-  // Engagement-letter fields — all optional, merged in only when the
-  // chosen template actually references the matching {{token}}.
-  tenantCompanyJurisdiction?: string;
-  clientJurisdiction?: string;
-  leadProfessionalName?: string;
-  leadProfessionalTitle?: string;
-  clientRepresentativeName?: string;
-  clientRepresentativeTitle?: string;
-  commencementDate?: string;
-  engagementDuration?: string;
-  expiresOn: string;
-  autoRenew?: boolean;
-  mandateId?: string;
-  mandateName?: string;
-  tenantRegisteredAddress?: string;
-  clientRegisteredAddress?: string;
-  serviceCategory?: string;
-}): Promise<SignableContract> =>
+export const generateContractFromTemplate = async (
+  dto: ContractDrafterInput & {
+    templateId: string;
+    templateSource: "platform" | "tenant";
+    title: string;
+    // No longer asked on the form — the engine works it out from the template
+    // and the party when it is left out.
+    type?: ContractType;
+    clientId?: string;
+    vendorId?: string;
+    counterparty?: string;
+    counterpartyEmail?: string;
+    value?: number;
+    currency?: string;
+    // Free-text scope of work / deliverables, one item per line —
+    // merged into the drafted document as {{scopeOfWork}} (a real
+    // numbered list) when the template references it.
+    scopeOfWork?: string;
+    // Engagement-letter fields — all optional, merged in only when the
+    // chosen template actually references the matching {{token}}.
+    tenantCompanyJurisdiction?: string;
+    clientJurisdiction?: string;
+    leadProfessionalName?: string;
+    leadProfessionalTitle?: string;
+    clientRepresentativeName?: string;
+    clientRepresentativeTitle?: string;
+    commencementDate?: string;
+    engagementDuration?: string;
+    expiresOn: string;
+    autoRenew?: boolean;
+    mandateId?: string;
+    mandateName?: string;
+    tenantRegisteredAddress?: string;
+    clientRegisteredAddress?: string;
+    serviceCategory?: string;
+  },
+): Promise<SignableContract> =>
   unwrap(await api.post("/tools/contracts/generate-from-template", dto));
 
 // A single vendor's own contracts — the real filtered list, not the
@@ -1195,6 +1229,61 @@ export const sendSignedContractCopy = async (
   id: string,
 ): Promise<SignableContract> =>
   unwrap(await api.post(`/tools/contracts/${id}/send-signed-copy`, {}));
+
+// A file download that failed arrives as a blob, so the server's message has
+// to be read out of it before it can be shown.
+export const readBlobError = async (err: any): Promise<string | undefined> => {
+  const data = err?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      return JSON.parse(await data.text())?.message;
+    } catch {
+      return undefined;
+    }
+  }
+  return data?.message;
+};
+
+// Export the contract as a PDF at any stage: the executed copy once both
+// sides have signed, otherwise the document as it now stands.
+export const exportContractPdf = async (
+  id: string,
+  filename?: string,
+): Promise<void> => {
+  let res;
+  try {
+    res = await api.get(`/tools/contracts/${id}/export-pdf`, {
+      responseType: "blob",
+    });
+  } catch (err: any) {
+    const message = await readBlobError(err);
+    if (message) err.response.data = { message };
+    throw err;
+  }
+  const blob = new Blob([res.data], { type: "application/pdf" });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename ?? `contract-${id}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+// Cover page and contents page of the document.
+export interface ContractStructureInput {
+  cover?: boolean;
+  coverHtml?: string;
+  contents?: boolean;
+  contentsTitle?: string;
+  resetCover?: boolean;
+}
+export const updateContractStructure = async (
+  id: string,
+  dto: ContractStructureInput,
+): Promise<SignableContract> =>
+  unwrap(await api.patch(`/tools/contracts/${id}/structure`, dto));
 
 export const downloadContractPdf = async (
   id: string,
@@ -1275,7 +1364,7 @@ const publicApi = axios.create({ baseURL: PUBLIC_API_BASE });
 
 export const fetchToolContractByToken = async (
   token: string,
-): Promise<SignableContract> => {
+): Promise<SignableContract & { signerParty?: "first" | "second" }> => {
   const res = await publicApi.get(`/tools/contracts/sign/${token}`);
   return res.data?.data ?? res.data;
 };

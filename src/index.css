@@ -398,3 +398,28 @@
 [data-contract-part="toc"] [data-toc-entry][data-level="3"] {
   padding-left: 2.5rem;
 }
+
+/* A page break the person put in a contract: shown as a dashed rule with a
+   label in the editor; prints as a real break. */
+[data-page-break] {
+  position: relative;
+  height: 1.5rem;
+  margin: 0.75rem 0;
+  border-top: 1px dashed hsl(var(--muted-foreground) / 0.5);
+  page-break-after: always;
+  break-after: page;
+  user-select: none;
+}
+[data-page-break]::after {
+  content: "Page break";
+  position: absolute;
+  top: -0.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.5rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--background));
+}

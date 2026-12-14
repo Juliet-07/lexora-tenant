@@ -6,6 +6,13 @@ import {
   partyPayload,
   partyReady,
 } from "@/components/crm/ContractPartyFields";
+import {
+  DrafterChoice,
+  DrafterPartyFields,
+  drafterPayload,
+  drafterReady,
+  emptyDrafter,
+} from "@/components/crm/DrafterPartyFields";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -249,9 +257,15 @@ export default function Contracts() {
   // are filled in the document itself with the Merge Fields panel.
   const emptyForm = {
     ...emptyParty,
+    ...emptyDrafter,
     title: "",
     expiresOn: today(),
     content: "",
+    // Own text gets a cover page and a contents page by default, and starts
+    // in free style — the Lexora house style is for template contracts.
+    withCover: true,
+    withContents: true,
+    houseStyle: false,
   };
   const [form, setForm] = useState(emptyForm);
   const createMut = useMutation({
@@ -260,7 +274,11 @@ export default function Contracts() {
         title: form.title,
         expiresOn: form.expiresOn,
         content: form.content,
+        withCover: form.withCover,
+        withContents: form.withContents,
+        styleMode: form.houseStyle ? "house" : "free",
         ...partyPayload(form),
+        ...drafterPayload(form),
       }),
     onSuccess: (c) => {
       invalidate();
@@ -331,6 +349,7 @@ export default function Contracts() {
   const emptyGenerateDraft = {
     ...emptyParty,
     templateId: "",
+    ...emptyDrafter,
     templateSource: "tenant" as "platform" | "tenant",
     title: "",
     expiresOn: "",
@@ -376,6 +395,7 @@ export default function Contracts() {
         title: generateDraft.title,
         expiresOn: generateDraft.expiresOn,
         ...partyPayload(generateDraft),
+        ...drafterPayload(generateDraft),
       }),
     onSuccess: (c) => {
       invalidate();
@@ -1034,11 +1054,19 @@ export default function Contracts() {
             <DialogTitle>New contract</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3">
+            <DrafterChoice
+              value={form}
+              onChange={(d) => setForm({ ...form, ...d })}
+            />
             <ContractPartyFields
               value={form}
               onChange={(party) => setForm({ ...form, ...party })}
               clients={clientOptions}
               mandates={mandateOptions}
+            />
+            <DrafterPartyFields
+              value={form}
+              onChange={(d) => setForm({ ...form, ...d })}
             />
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1068,11 +1096,55 @@ export default function Contracts() {
                 instead, using the button next to "New contract".
               </p>
               <RichTextEditor
-                houseStyle
+                houseStyle={form.houseStyle}
                 value={form.content}
                 onChange={(html) => setForm({ ...form, content: html })}
                 minHeight={160}
               />
+            </div>
+            <div className="grid gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  checked={form.withCover}
+                  onCheckedChange={(v) =>
+                    setForm({ ...form, withCover: v === true })
+                  }
+                />
+                <span>
+                  Cover page
+                  <span className="block text-xs text-muted-foreground">
+                    Title and parties, on a page of its own.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  checked={form.withContents}
+                  onCheckedChange={(v) =>
+                    setForm({ ...form, withContents: v === true })
+                  }
+                />
+                <span>
+                  Table of contents
+                  <span className="block text-xs text-muted-foreground">
+                    Built from your headings, with page numbers in the PDF.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 sm:col-span-2">
+                <Switch
+                  checked={form.houseStyle}
+                  onCheckedChange={(v) => setForm({ ...form, houseStyle: v })}
+                />
+                <span>
+                  Apply the Lexora house style
+                  <span className="block text-xs text-muted-foreground">
+                    Off by default for your own text: no style warnings, your
+                    formatting is kept. Turn it on for numbered clauses and
+                    style checks. You can change this later.
+                  </span>
+                </span>
+              </label>
             </div>
           </div>
           <DialogFooter>
@@ -1081,6 +1153,7 @@ export default function Contracts() {
                 !form.title.trim() ||
                 !form.expiresOn ||
                 !partyReady(form) ||
+                !drafterReady(form) ||
                 createMut.isPending
               }
               onClick={() => createMut.mutate()}
@@ -1146,6 +1219,10 @@ export default function Contracts() {
                 </p>
               )}
             </div>
+            <DrafterChoice
+              value={generateDraft}
+              onChange={(d) => setGenerateDraft({ ...generateDraft, ...d })}
+            />
             <ContractPartyFields
               value={generateDraft}
               onChange={(party) =>
@@ -1153,6 +1230,10 @@ export default function Contracts() {
               }
               clients={clientOptions}
               mandates={mandateOptions}
+            />
+            <DrafterPartyFields
+              value={generateDraft}
+              onChange={(d) => setGenerateDraft({ ...generateDraft, ...d })}
             />
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1192,6 +1273,7 @@ export default function Contracts() {
                 !generateDraft.templateId ||
                 !generateDraft.title.trim() ||
                 !partyReady(generateDraft) ||
+                !drafterReady(generateDraft) ||
                 !generateDraft.expiresOn ||
                 generateMut.isPending
               }

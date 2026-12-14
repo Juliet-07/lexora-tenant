@@ -118,10 +118,25 @@ export default function SignToolContractPage() {
     );
   }
 
-  const isFinalized =
-    contract.signatureStatus === "signed" ||
-    contract.signatureStatus === "countersigned" ||
-    contract.signatureStatus === "declined";
+  // When the firm only drafted the contract, each party has its own link:
+  // the second party is not "waiting for a countersignature", and one party
+  // having signed does not close the other's link.
+  const drafterOnly = contract.tenantIsParty === false;
+  const asSecond = contract.signerParty === "second";
+  const mySignature = asSecond ? contract.tenantSignature : contract.signature;
+  const otherSigned = asSecond
+    ? !!contract.signature
+    : !!contract.tenantSignature;
+  const partyName = asSecond
+    ? (contract.secondParty?.name ?? "the second party")
+    : contract.counterparty;
+  const isFinalized = drafterOnly
+    ? !!mySignature ||
+      contract.signatureStatus === "countersigned" ||
+      contract.signatureStatus === "declined"
+    : contract.signatureStatus === "signed" ||
+      contract.signatureStatus === "countersigned" ||
+      contract.signatureStatus === "declined";
 
   const discussion = contract.interactions.filter(
     (i) => i.type === "comment" || i.type === "tenant_response",
@@ -134,21 +149,31 @@ export default function SignToolContractPage() {
           <FileSignature className="h-8 w-8 text-primary mx-auto" />
           <h1 className="text-xl font-bold">{contract.title}</h1>
           <p className="text-sm text-muted-foreground">
-            For {contract.counterparty}
+            For {partyName}
+            {drafterOnly && ` · ${asSecond ? "second" : "first"} party`}
           </p>
         </div>
 
-        {(contract.signatureStatus === "signed" ||
-          contract.signatureStatus === "countersigned") && (
+        {(drafterOnly
+          ? !!mySignature
+          : contract.signatureStatus === "signed" ||
+            contract.signatureStatus === "countersigned") && (
           <Card className="border-success/30 bg-success/5">
             <CardContent className="p-4 flex items-center gap-3">
               <CheckCircle2 className="h-5 w-5 text-success" />
               <p className="text-sm">
                 Signed on{" "}
-                {new Date(contract.signature!.signedAt).toLocaleString()}.{" "}
+                {new Date(
+                  (mySignature ?? contract.signature)!.signedAt,
+                ).toLocaleString()}
+                .{" "}
                 {contract.signatureStatus === "countersigned"
                   ? "Fully executed — no further action needed."
-                  : "Waiting on the other party's countersignature."}
+                  : drafterOnly
+                    ? otherSigned
+                      ? "Fully executed."
+                      : "Waiting on the other party to sign."
+                    : "Waiting on the other party's countersignature."}
               </p>
             </CardContent>
           </Card>
@@ -256,7 +281,7 @@ export default function SignToolContractPage() {
             <Input
               value={signerName}
               onChange={(e) => setSignerName(e.target.value)}
-              placeholder={contract.counterparty}
+              placeholder={partyName}
             />
           </div>
           <DialogFooter>

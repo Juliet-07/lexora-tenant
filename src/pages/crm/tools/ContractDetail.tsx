@@ -67,6 +67,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { CommentThread } from "@/components/crm/CommentThread";
 import { StructuredBodyEditor } from "@/components/crm/StructuredBodyEditor";
+import { DocumentStructurePanel } from "@/components/crm/DocumentStructurePanel";
+import { effectiveStyleMode } from "@/lib/crm/contract-structure";
 import { ContentsPanel } from "@/components/ContentsPanel";
 import {
   DeleteContractDialog,
@@ -88,7 +90,7 @@ import {
   resyncContractMergeFields,
   countersignContract,
   sendSignedContractCopy,
-  downloadContractPdf,
+  exportContractPdf,
   downloadContractSigningCertificate,
   previewContractPdf,
   updateContractGovernance,
@@ -227,8 +229,10 @@ export default function ContractDetail() {
     onError: onErr("Preview failed"),
   });
   const downloadMut = useMutation({
-    mutationFn: () => downloadContractPdf(id),
-    onError: onErr("Download failed"),
+    // works at every stage — a draft exports in its draft layout
+    mutationFn: () =>
+      exportContractPdf(id, `${contract?.title ?? "Contract"}.pdf`),
+    onError: onErr("Could not export the contract"),
   });
   const certificateMut = useMutation({
     mutationFn: () =>
@@ -500,15 +504,22 @@ export default function ContractDetail() {
     contract.stage === "Expiry / Termination"
       ? "This contract has expired or been terminated, so it can no longer be varied."
       : "Amendments apply once the contract is executed and Active. Until then, change it in the Editor or log a negotiation round.";
+  // The firm only drafted this: both parties are outside the firm.
+  const drafterOnly = contract.tenantIsParty === false;
+  const styleMode = effectiveStyleMode(contract);
   // Matches the backend's own guard exactly (editRenderedBody):
   // editable while Not Sent or Sent, locked once Signed,
   // Countersigned, or Declined — real recipients may already have
   // real copies of the document by then.
   // …and, when an approval chain is in use, frozen while it is with the
   // approvers, and for team members who are not drafters.
+  // A drafter-only contract can have one party's signature while the status
+  // still reads "sent", so the signatures themselves are checked too.
   const canEditBody =
     (contract.signatureStatus === "not_sent" ||
       contract.signatureStatus === "sent") &&
+    !contract.signature &&
+    !contract.tenantSignature &&
     run.status !== "In approval" &&
     !readOnlyForMe;
   // Surfaces the "Resync merge fields" action only when it could
@@ -810,12 +821,22 @@ export default function ContractDetail() {
                 <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
                   <div>
                     <p className="text-sm font-semibold">
-                      {contract.tenantBusinessName}
+                      {drafterOnly
+                        ? (contract.secondParty?.name ?? "Second party")
+                        : contract.tenantBusinessName}
                     </p>
+                    {drafterOnly && (
+                      <p className="text-xs text-muted-foreground">
+                        {contract.secondParty?.email || "—"} · signs from an
+                        emailed link
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {contract.tenantSignature
-                        ? `Countersigned by ${contract.tenantSignature.signerName}`
-                        : "Not yet countersigned"}
+                        ? `${drafterOnly ? "Signed" : "Countersigned"} by ${contract.tenantSignature.signerName}`
+                        : drafterOnly
+                          ? "Not yet signed"
+                          : "Not yet countersigned"}
                     </p>
                   </div>
                   <Badge variant="secondary" className="shrink-0">
@@ -1059,6 +1080,7 @@ export default function ContractDetail() {
                       value={bodyDraft}
                       onChange={setBodyDraft}
                       minHeight={420}
+                      houseStyle={styleMode === "house"}
                     />
                   </div>
                 ) : liveBody ? (
@@ -1077,6 +1099,14 @@ export default function ContractDetail() {
 
             {/* Side panel */}
             <div className="space-y-4 xl:min-h-0 xl:overflow-y-auto">
+              <DocumentStructurePanel
+                contractId={contract._id}
+                html={contract.renderedBody ?? ""}
+                styleMode={styleMode}
+                editable={canEditBody}
+                busyEditing={editing || !!pendingBody}
+                onChanged={invalidate}
+              />
               <MergeFieldsPanel
                 body={liveBody}
                 locked={!canEditBody}
@@ -1365,7 +1395,10 @@ export default function ContractDetail() {
             </div>
             <div className="flex flex-wrap gap-2">
               {(contract.signatureStatus === "not_sent" ||
-                contract.signatureStatus === "sent") &&
+                contract.signatureStatus === "sent" ||
+                (drafterOnly &&
+                  contract.signatureStatus === "signed" &&
+                  !contract.tenantSignature)) &&
                 !readOnlyForMe && (
                   <Button
                     size="sm"
@@ -1374,12 +1407,12 @@ export default function ContractDetail() {
                     onClick={() => sendMut.mutate()}
                   >
                     <Send className="mr-2 h-4 w-4" />
-                    {contract.signatureStatus === "sent"
+                    {contract.signatureStatus !== "not_sent"
                       ? "Resend for signature"
                       : "Send for signature"}
                   </Button>
                 )}
-              {contract.signatureStatus === "signed" && (
+              {contract.signatureStatus === "signed" && !drafterOnly && (
                 <Button
                   size="sm"
                   onClick={() => {
@@ -1434,16 +1467,26 @@ export default function ContractDetail() {
                   label: "CPs satisfied",
                   done: cps.length > 0 && cpsDone === cps.length,
                 },
-                {
-                  label: "Counterparty signs",
-                  done:
-                    contract.signatureStatus === "signed" ||
-                    contract.signatureStatus === "countersigned",
-                },
-                {
-                  label: "We countersign",
-                  done: contract.signatureStatus === "countersigned",
-                },
+                drafterOnly
+                  ? {
+                      label: "First party signs",
+                      done: !!contract.signature,
+                    }
+                  : {
+                      label: "Counterparty signs",
+                      done:
+                        contract.signatureStatus === "signed" ||
+                        contract.signatureStatus === "countersigned",
+                    },
+                drafterOnly
+                  ? {
+                      label: "Second party signs",
+                      done: !!contract.tenantSignature,
+                    }
+                  : {
+                      label: "We countersign",
+                      done: contract.signatureStatus === "countersigned",
+                    },
                 { label: "Effective", done: !!contract.effectiveOn },
               ].map((s) => (
                 <div
@@ -1496,10 +1539,14 @@ export default function ContractDetail() {
                   <div>
                     <p className="text-sm font-semibold">
                       {contract.tenantSignature?.signerName ??
-                        contract.tenantBusinessName}
+                        (drafterOnly
+                          ? (contract.secondParty?.name ?? "Second party")
+                          : contract.tenantBusinessName)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Second party · countersignature
+                      {drafterOnly
+                        ? `Second party · ${contract.secondParty?.email || "—"}`
+                        : "Second party · countersignature"}
                     </p>
                   </div>
                   <Badge
@@ -1510,7 +1557,7 @@ export default function ContractDetail() {
                     }
                   >
                     {contract.tenantSignature
-                      ? `Countersigned ${fmt(contract.tenantSignature.signedAt)}`
+                      ? `${drafterOnly ? "Signed" : "Countersigned"} ${fmt(contract.tenantSignature.signedAt)}`
                       : "Pending"}
                   </Badge>
                 </div>
@@ -1521,7 +1568,9 @@ export default function ContractDetail() {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Sequential: the counterparty signs first, we countersign.
+                  {drafterOnly
+                    ? "Both parties sign from their own emailed link, in either order. Your firm does not sign."
+                    : "Sequential: the counterparty signs first, we countersign."}
                 </p>
               </CardContent>
             </Card>

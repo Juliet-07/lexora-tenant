@@ -35,3 +35,17 @@ export function joinDocument(prefix: string, body: string): string {
 
 export const hasCoverOrContents = (html: string) =>
   /data-contract-part="(cover|toc)"/.test(html ?? "");
+
+/** House style or free drafting. A contract that says so uses that; an older
+ *  one is "house" if it came from a template or already carries house-style
+ *  numbering, otherwise free — so own text is not nagged about style. */
+export const effectiveStyleMode = (c: {
+  styleMode?: "house" | "free" | null;
+  templateName?: string | null;
+  templateId?: string | null;
+  renderedBody?: string;
+}): "house" | "free" =>
+  c.styleMode ??
+  (c.templateId || c.templateName || /data-lx="/.test(c.renderedBody ?? "")
+    ? "house"
+    : "free");
