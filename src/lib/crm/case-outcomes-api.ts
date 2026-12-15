@@ -1,5 +1,6 @@
 import { api } from "../api";
 import { defaultCurrency } from "@/lib/currency";
+import { CURRENCY_GROUPS } from "@/lib/currencies";
 
 const unwrap = (res: any) => res.data?.data ?? res.data;
 
@@ -217,62 +218,7 @@ export const daysLeft = (d: string): number =>
       86_400_000,
   );
 
-const AFRICAN_CURRENCIES: [string, string][] = [
-  ["DZD", "Algerian dinar"],
-  ["AOA", "Angolan kwanza"],
-  ["XOF", "West African CFA franc (BCEAO)"],
-  ["BWP", "Botswana pula"],
-  ["BIF", "Burundian franc"],
-  ["CVE", "Cape Verdean escudo"],
-  ["XAF", "Central African CFA franc (BEAC)"],
-  ["KMF", "Comorian franc"],
-  ["CDF", "Congolese franc"],
-  ["DJF", "Djiboutian franc"],
-  ["EGP", "Egyptian pound"],
-  ["ERN", "Eritrean nakfa"],
-  ["SZL", "Eswatini lilangeni"],
-  ["ETB", "Ethiopian birr"],
-  ["GMD", "Gambian dalasi"],
-  ["GHS", "Ghanaian cedi"],
-  ["GNF", "Guinean franc"],
-  ["KES", "Kenyan shilling"],
-  ["LSL", "Lesotho loti"],
-  ["LRD", "Liberian dollar"],
-  ["LYD", "Libyan dinar"],
-  ["MGA", "Malagasy ariary"],
-  ["MWK", "Malawian kwacha"],
-  ["MRU", "Mauritanian ouguiya"],
-  ["MUR", "Mauritian rupee"],
-  ["MAD", "Moroccan dirham"],
-  ["MZN", "Mozambican metical"],
-  ["NAD", "Namibian dollar"],
-  ["NGN", "Nigerian naira"],
-  ["RWF", "Rwandan franc"],
-  ["STN", "Sao Tome and Principe dobra"],
-  ["SCR", "Seychellois rupee"],
-  ["SLE", "Sierra Leonean leone"],
-  ["SOS", "Somali shilling"],
-  ["ZAR", "South African rand"],
-  ["SSP", "South Sudanese pound"],
-  ["SDG", "Sudanese pound"],
-  ["TZS", "Tanzanian shilling"],
-  ["TND", "Tunisian dinar"],
-  ["UGX", "Ugandan shilling"],
-  ["ZMW", "Zambian kwacha"],
-  ["ZWG", "Zimbabwe Gold"],
-];
-const INTERNATIONAL_CURRENCIES: [string, string][] = [
-  ["USD", "US dollar"],
-  ["EUR", "Euro"],
-  ["GBP", "Pound sterling"],
-  ["CNY", "Chinese yuan"],
-  ["AED", "UAE dirham"],
-  ["INR", "Indian rupee"],
-];
-export const CURRENCY_GROUPS = [
-  { label: "African currencies", items: AFRICAN_CURRENCIES },
-  { label: "International currencies", items: INTERNATIONAL_CURRENCIES },
-];
+export { CURRENCY_GROUPS };
 /** Every currency code the picker offers, plus the case's own and the account's base. */
 export const currencyCodes = (extra?: string): string[] =>
   Array.from(

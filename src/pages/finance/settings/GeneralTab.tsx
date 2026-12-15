@@ -15,7 +15,7 @@ import {
 } from "@/lib/crm/finance-api";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { FINANCE_CURRENCIES } from "@/hooks/use-finance-currency";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import {
   BASE_CURRENCY_KEY,
   applyBaseCurrencyChange,
@@ -78,7 +78,6 @@ function BaseCurrencyField({ current }: { current: string }) {
   const [confirm, setConfirm] = useState(false);
   useEffect(() => setPick(current), [current]);
 
-  const options = Array.from(new Set([current, ...FINANCE_CURRENCIES]));
   const mut = useMutation({
     mutationFn: () => saveBaseCurrency(pick),
     onSuccess: (payload) => {
@@ -113,19 +112,7 @@ function BaseCurrencyField({ current }: { current: string }) {
         hint="The currency your books are kept and reported in, and the one every new record starts in."
       >
         <div className="flex gap-2">
-          <Select value={pick} onValueChange={setPick}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                  {c === current ? " (current)" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <CurrencySelect value={pick} onChange={setPick} className="flex-1" />
           <Button
             type="button"
             variant="outline"

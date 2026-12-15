@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -231,15 +232,7 @@ function LogTransactionDialog({ onLogged }: { onLogged: () => void }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {withBase([
-                    "USD",
-                    "RWF",
-                    "EUR",
-                    "GBP",
-                    "ZWL",
-                    "KES",
-                    "UGX",
-                  ]).map((c) => (
+                  {withBase(ALL_CURRENCY_CODES).map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>

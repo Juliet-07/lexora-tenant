@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -113,19 +114,6 @@ import {
   markOffboardingFinalPayPaid,
   type OffboardingPayable,
 } from "@/lib/hr/hr-api";
-
-const CURRENCIES = [
-  "RWF",
-  "USD",
-  "EUR",
-  "GBP",
-  "NGN",
-  "KES",
-  "ZAR",
-  "GHS",
-  "INR",
-  "JPY",
-];
 
 const fmt = (n: number, currency = defaultCurrency()) => {
   try {
@@ -1499,23 +1487,10 @@ export default function HRPayroll() {
             </div>
             <div className="space-y-1">
               <Label>Run currency</Label>
-              <Select
+              <CurrencySelect
                 value={runForm.runCurrency}
-                onValueChange={(v) =>
-                  setRunForm((f) => ({ ...f, runCurrency: v }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {withBase(CURRENCIES).map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(v) => setRunForm((f) => ({ ...f, runCurrency: v }))}
+              />
             </div>
 
             {/* ── Manual exchange rates — locked per run ── */}
@@ -1550,27 +1525,17 @@ export default function HRPayroll() {
                 >
                   <div className="space-y-1">
                     <Label className="text-xs">From</Label>
-                    <Select
+                    <CurrencySelect
+                      className="h-9"
                       value={r.fromCurrency}
-                      onValueChange={(v) =>
+                      onChange={(v) =>
                         setManualRates((prev) =>
                           prev.map((x, idx) =>
                             idx === i ? { ...x, fromCurrency: v } : x,
                           ),
                         )
                       }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {withBase(CURRENCIES).map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    />
                   </div>
                   <span className="text-xs text-muted-foreground self-center pb-2">
                     → {runForm.runCurrency}
@@ -2213,18 +2178,7 @@ function PolicyEditorDialog({
             </div>
             <div className="space-y-1">
               <Label>Currency</Label>
-              <Select value={currency} onValueChange={setCurrency}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {withBase(CURRENCIES).map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CurrencySelect value={currency} onChange={setCurrency} />
             </div>
           </div>
 

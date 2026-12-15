@@ -19,25 +19,9 @@ import {
   setMergeFieldValue,
 } from "@/lib/crm/merge-fields";
 import { useMergeFieldRegistry } from "@/hooks/use-merge-field-registry";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 
-const CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "NGN",
-  "GHS",
-  "KES",
-  "ZAR",
-  "RWF",
-  "UGX",
-  "TZS",
-  "XOF",
-  "XAF",
-  "CAD",
-  "AUD",
-  "AED",
-  "INR",
-];
+const CURRENCIES: string[] = ALL_CURRENCY_CODES;
 
 interface Props {
   /** The document as it currently stands (draft, pending panel edits, or saved). */

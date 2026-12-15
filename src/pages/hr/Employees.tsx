@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -113,19 +114,6 @@ const STATUS_LABEL: Record<string, string> = {
   terminated: "Terminated",
   resigned: "Resigned",
 };
-
-const SALARY_CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "NGN",
-  "RWF",
-  "KES",
-  "ZAR",
-  "GHS",
-  "INR",
-  "JPY",
-];
 
 const initials = (f: string, l: string) =>
   `${f[0] ?? ""}${l[0] ?? ""}`.toUpperCase();
@@ -1728,23 +1716,12 @@ export default function HREmployees() {
                 </div>
                 <div className="space-y-1">
                   <Label>Currency</Label>
-                  <Select
+                  <CurrencySelect
                     value={empForm.salaryCurrency ?? defaultCurrency()}
-                    onValueChange={(v) =>
+                    onChange={(v) =>
                       setEmpForm((f) => ({ ...f, salaryCurrency: v }))
                     }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {withBase(SALARY_CURRENCIES).map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                 </div>
               </>
             ) : (
@@ -1817,23 +1794,12 @@ export default function HREmployees() {
                     </div>
                     <div className="space-y-1">
                       <Label>Currency</Label>
-                      <Select
+                      <CurrencySelect
                         value={empForm.salaryCurrency ?? defaultCurrency()}
-                        onValueChange={(v) =>
+                        onChange={(v) =>
                           setEmpForm((f) => ({ ...f, salaryCurrency: v }))
                         }
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {withBase(SALARY_CURRENCIES).map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                     </div>
                   </>
                 )}

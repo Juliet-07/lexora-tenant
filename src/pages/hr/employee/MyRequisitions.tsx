@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -219,15 +220,7 @@ export default function MyRequisitions() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {withBase([
-                        "USD",
-                        "EUR",
-                        "GBP",
-                        "NGN",
-                        "RWF",
-                        "KES",
-                        "ZAR",
-                      ]).map((c) => (
+                      {withBase(ALL_CURRENCY_CODES).map((c) => (
                         <SelectItem key={c} value={c}>
                           {c}
                         </SelectItem>

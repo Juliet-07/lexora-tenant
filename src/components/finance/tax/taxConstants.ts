@@ -4,6 +4,7 @@ import type {
   TaxPeriodType,
   TaxRecurringFrequency,
 } from "@/lib/crm/finance-api";
+import { ALL_CURRENCY_CODES, currencyLabel } from "@/lib/currencies";
 
 // Obligation types in the order the add form offers them, with the
 // wording the product uses (RSSB is shown as pension / social security).
@@ -44,24 +45,10 @@ export const JURISDICTIONS = [
   { value: "other", label: "Other" },
 ];
 
-export const TAX_CURRENCIES = [
-  { value: "RWF", label: "RWF — Rwandan Franc" },
-  { value: "KES", label: "KES — Kenyan Shilling" },
-  { value: "ZAR", label: "ZAR — South African Rand" },
-  { value: "NGN", label: "NGN — Nigerian Naira" },
-  { value: "GHS", label: "GHS — Ghanaian Cedi" },
-  { value: "UGX", label: "UGX — Ugandan Shilling" },
-  { value: "TZS", label: "TZS — Tanzanian Shilling" },
-  { value: "ETB", label: "ETB — Ethiopian Birr" },
-  { value: "XOF", label: "XOF — CFA Franc (BCEAO)" },
-  { value: "XAF", label: "XAF — CFA Franc (BEAC)" },
-  { value: "BWP", label: "BWP — Botswana Pula" },
-  { value: "ZMW", label: "ZMW — Zambian Kwacha" },
-  { value: "MWK", label: "MWK — Malawian Kwacha" },
-  { value: "ZWL", label: "ZWL — Zimbabwean Dollar" },
-  { value: "MUR", label: "MUR — Mauritian Rupee" },
-  { value: "USD", label: "USD — US Dollar" },
-];
+export const TAX_CURRENCIES = ALL_CURRENCY_CODES.map((c) => ({
+  value: c,
+  label: currencyLabel(c),
+}));
 
 export const PERIOD_TYPES: { value: TaxPeriodType; label: string }[] = [
   { value: "monthly", label: "Monthly" },

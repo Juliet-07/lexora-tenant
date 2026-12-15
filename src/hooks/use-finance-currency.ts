@@ -1,22 +1,12 @@
 import { useState } from "react";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 
 const KEY = "lexora.finance.displayCurrency";
 
 // The same list used in Payroll and the tenant profile's currency
 // picker, kept in one place so every finance page offers the same
 // options.
-export const FINANCE_CURRENCIES = [
-  "USD",
-  "RWF",
-  "EUR",
-  "GBP",
-  "NGN",
-  "KES",
-  "ZAR",
-  "GHS",
-  "INR",
-  "JPY",
-];
+export const FINANCE_CURRENCIES: string[] = ALL_CURRENCY_CODES;
 
 // A shared display-currency preference across every Finance page —
 // "" means "use the tenant's own base currency" (the default for

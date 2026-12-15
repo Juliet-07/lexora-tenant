@@ -44,25 +44,9 @@ import {
   type DealTemplateField,
 } from "@/lib/grc/deal-contracts-api";
 import type { Deal } from "@/lib/grc/deals-api";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 
-const CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "NGN",
-  "GHS",
-  "KES",
-  "ZAR",
-  "RWF",
-  "UGX",
-  "TZS",
-  "XOF",
-  "XAF",
-  "CAD",
-  "AUD",
-  "AED",
-  "INR",
-];
+const CURRENCIES: string[] = ALL_CURRENCY_CODES;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

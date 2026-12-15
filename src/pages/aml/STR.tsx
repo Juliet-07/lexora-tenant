@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -517,13 +518,11 @@ function StrFormDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {withBase(["USD", "RWF", "EUR", "GBP", "KES", "UGX"]).map(
-                  (c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ),
-                )}
+                {withBase(ALL_CURRENCY_CODES).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -1,4 +1,5 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -616,7 +617,7 @@ function CommercialEditDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {withBase(["USD", "RWF", "KES"]).map((c) => (
+                  {withBase(ALL_CURRENCY_CODES).map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>

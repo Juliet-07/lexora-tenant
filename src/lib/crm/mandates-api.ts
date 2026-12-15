@@ -1,6 +1,7 @@
 import { defaultCurrency } from "@/lib/currency";
 import { api } from "../api";
 import { Task, TaskStatus, type TaskPriority } from "./tasks-api";
+import { ALL_CURRENCY_CODES } from "@/lib/currencies";
 
 // Mandate documents carry a relative /uploads/... fileUrl, same as every
 // other module — resolve it against the API's own origin before using it
@@ -169,21 +170,7 @@ export interface CreateMandatePayload {
 
 // Currencies a mandate can be billed in — a pan-African practice regularly
 // bills in more than just USD.
-export const MANDATE_CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "KES",
-  "NGN",
-  "ZAR",
-  "GHS",
-  "RWF",
-  "UGX",
-  "TZS",
-  "EGP",
-  "XOF",
-  "XAF",
-];
+export const MANDATE_CURRENCIES: string[] = ALL_CURRENCY_CODES;
 
 export interface UpdateMandatePayload {
   name?: string;
