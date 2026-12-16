@@ -28,11 +28,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Check, Eye, Paperclip, Plus, Repeat, Undo2 } from "lucide-react";
+import {
+  Check,
+  Eye,
+  Paperclip,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   approveTaxFiling,
+  deleteTaxObligation,
   rejectTaxFiling,
   type TaxObligation,
 } from "@/lib/crm/finance-api";
@@ -51,11 +61,13 @@ export function TaxCalendarTab({
   obligations,
   onAdd,
   onRecord,
+  onEdit,
   onViewDocs,
 }: {
   obligations: TaxObligation[];
   onAdd: () => void;
   onRecord: (o: TaxObligation) => void;
+  onEdit: (o: TaxObligation) => void;
   onViewDocs: (o: TaxObligation) => void;
 }) {
   const { toast } = useToast();
@@ -69,6 +81,7 @@ export function TaxCalendarTab({
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sendBack, setSendBack] = useState<TaxObligation | null>(null);
   const [reason, setReason] = useState("");
+  const [removing, setRemoving] = useState<TaxObligation | null>(null);
 
   const years = useMemo(
     () =>
@@ -121,6 +134,24 @@ export function TaxCalendarTab({
     },
     onError: onErr("Failed to send back"),
   });
+
+  const deleteMut = useMutation({
+    mutationFn: () => deleteTaxObligation(removing!._id),
+    onSuccess: () => {
+      refresh();
+      toast({
+        title: "Obligation deleted",
+        description: `${removing?.name} was removed from the tax calendar.`,
+      });
+      setRemoving(null);
+    },
+    onError: onErr("Failed to delete"),
+  });
+
+  // A filing waiting for the owner is locked; a filed one can only be
+  // changed or removed by the account owner (the server enforces both).
+  const canChange = (t: TaxObligation) =>
+    t.status === "Draft" || (t.status === "Filed" && isOwner);
 
   return (
     <div className="space-y-3">
@@ -305,6 +336,29 @@ export function TaxCalendarTab({
                             <Eye className="h-4 w-4" />
                           </Button>
                         )}
+                        {canChange(t) && (
+                          <>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Edit obligation"
+                              aria-label={`Edit ${t.name}`}
+                              onClick={() => onEdit(t)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              title="Delete obligation"
+                              aria-label={`Delete ${t.name}`}
+                              onClick={() => setRemoving(t)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -361,6 +415,49 @@ export function TaxCalendarTab({
               onClick={() => rejectMut.mutate()}
             >
               Send back
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!removing}
+        onOpenChange={(o) => {
+          if (!o) setRemoving(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete this obligation?</DialogTitle>
+            <DialogDescription>
+              {removing &&
+                `${removing.name} (${removing.period}) will be removed from the tax calendar, together with its calendar entry${
+                  docCount(removing) ? " and the uploaded filing documents" : ""
+                }. This cannot be undone.`}
+            </DialogDescription>
+          </DialogHeader>
+          {removing?.status === "Filed" && (
+            <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+              This obligation is marked as filed. Deleting it also removes it
+              from the Filing Archive.
+            </p>
+          )}
+          {removing?.recurring && removing.nextDueOn && (
+            <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
+              This is the latest entry of a recurring series — deleting it stops
+              the series, so no further periods will be created.
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteMut.isPending}
+              onClick={() => deleteMut.mutate()}
+            >
+              {deleteMut.isPending ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

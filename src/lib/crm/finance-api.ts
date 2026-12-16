@@ -1305,6 +1305,23 @@ export const createTaxObligation = async (
   dto: CreateTaxObligationInput,
 ): Promise<TaxObligation> =>
   unwrap(await api.post("/finance/tax-obligations", dto));
+// Every create field is optional when editing. A Draft can change
+// anything; a Filed obligation (owner only) only name, notes, priority and
+// person responsible; one waiting for approval is locked. `responsibleId:
+// null` clears the assignee.
+export type UpdateTaxObligationInput = Partial<
+  Omit<CreateTaxObligationInput, "responsibleId">
+> & { responsibleId?: string | null };
+export const updateTaxObligation = async (
+  id: string,
+  dto: UpdateTaxObligationInput,
+): Promise<TaxObligation> =>
+  unwrap(await api.patch(`/finance/tax-obligations/${id}`, dto));
+// Removes the obligation, its calendar entry and any uploaded filing files.
+export const deleteTaxObligation = async (
+  id: string,
+): Promise<{ deleted: boolean; id: string }> =>
+  unwrap(await api.delete(`/finance/tax-obligations/${id}`));
 // The owner files outright; anyone else's filing goes to the owner for
 // approval (the returned obligation says which: Filed / Pending approval).
 export const recordTaxFiling = async (

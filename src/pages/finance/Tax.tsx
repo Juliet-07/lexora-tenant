@@ -193,6 +193,7 @@ export default function Tax() {
 
   const [newObligationOpen, setNewObligationOpen] = useState(false);
   const [recordTarget, setRecordTarget] = useState<TaxObligation | null>(null);
+  const [editTarget, setEditTarget] = useState<TaxObligation | null>(null);
   const [docsTargetId, setDocsTargetId] = useState<string | null>(null);
   // Looked up from the live list so the dialog reflects an approval or a
   // resubmission without needing to be reopened.
@@ -288,6 +289,7 @@ export default function Tax() {
             obligations={calendar}
             onAdd={() => setNewObligationOpen(true)}
             onRecord={setRecordTarget}
+            onEdit={setEditTarget}
             onViewDocs={(o) => setDocsTargetId(o._id)}
           />
         </TabsContent>
@@ -685,8 +687,14 @@ export default function Tax() {
       </Tabs>
 
       <AddTaxObligationDialog
-        open={newObligationOpen}
-        onOpenChange={setNewObligationOpen}
+        open={newObligationOpen || !!editTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setNewObligationOpen(false);
+            setEditTarget(null);
+          }
+        }}
+        editing={editTarget}
         defaultCurrency={vat?.currency || financeCurrency || "RWF"}
       />
       <RecordTaxFilingDialog

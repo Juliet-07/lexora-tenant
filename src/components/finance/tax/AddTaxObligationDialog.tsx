@@ -25,7 +25,10 @@ import { useToast } from "@/hooks/use-toast";
 import {
   createTaxObligation,
   fetchTaxResponsibleOptions,
+  updateTaxObligation,
   type CreateTaxObligationInput,
+  type TaxObligation,
+  type UpdateTaxObligationInput,
   type TaxObligationType,
   type TaxPeriodType,
   type TaxPriority,
@@ -69,16 +72,44 @@ const blank = (type?: TaxObligationType, currency = "RWF") => ({
   dueDay: 15,
 });
 
+// An existing obligation, read back into the form's shape.
+const fromObligation = (o: TaxObligation) => {
+  const start = o.periodStart ? new Date(o.periodStart) : null;
+  const base = blank(o.type, o.currency);
+  return {
+    ...base,
+    name: o.name || "",
+    jurisdiction: o.jurisdiction || base.jurisdiction,
+    periodType: o.periodType,
+    year: start ? start.getUTCFullYear() : o.periodYear || base.year,
+    month: start ? start.getUTCMonth() + 1 : base.month,
+    quarter: start ? Math.floor(start.getUTCMonth() / 3) + 1 : base.quarter,
+    period: o.periodType === "once-off" ? o.period : "",
+    dueOn: o.dueOn?.slice(0, 10) ?? "",
+    amount: o.amount ? String(o.amount) : "",
+    responsibleId: o.responsibleId || "",
+    priority: o.priority,
+    notes: o.notes || "",
+    requireDocuments: o.requireDocuments,
+    recurring: !!o.recurring,
+    frequency: o.frequency ?? base.frequency,
+    dueDay: o.dueDay ?? (o.dueOn ? Number(o.dueOn.slice(8, 10)) : base.dueDay),
+  };
+};
+
 export function AddTaxObligationDialog({
   open,
   onOpenChange,
   presetType,
   defaultCurrency,
+  editing,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   presetType?: TaxObligationType;
   defaultCurrency?: string;
+  // When set, the dialog edits this obligation instead of adding one.
+  editing?: TaxObligation | null;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -92,9 +123,18 @@ export function AddTaxObligationDialog({
   useEffect(() => {
     if (open) {
       setStep(0);
-      setD(blank(presetType, defaultCurrency || "RWF"));
+      setD(
+        editing
+          ? fromObligation(editing)
+          : blank(presetType, defaultCurrency || "RWF"),
+      );
     }
-  }, [open, presetType, defaultCurrency]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editing?._id, presetType, defaultCurrency]);
+
+  // A Filed obligation is a record of what was filed: only the name,
+  // notes, priority and person responsible can change.
+  const locked = editing?.status === "Filed";
 
   const { data: people = [] } = useQuery({
     queryKey: ["taxResponsibleOptions"],
@@ -126,6 +166,40 @@ export function AddTaxObligationDialog({
 
   const mut = useMutation({
     mutationFn: () => {
+      if (editing) {
+        const dto: UpdateTaxObligationInput = {
+          name: d.name.trim(),
+          priority: d.priority,
+          notes: d.notes.trim(),
+          responsibleId: d.responsibleId || null,
+        };
+        if (!locked) {
+          dto.type = d.type;
+          dto.periodType = d.periodType;
+          dto.dueOn = d.dueOn;
+          dto.currency = d.currency;
+          dto.jurisdiction = d.jurisdiction;
+          dto.requireDocuments = d.requireDocuments;
+          dto.amount = d.amount === "" ? 0 : Number(d.amount);
+          dto.recurring = d.recurring;
+          if (d.periodType === "monthly") {
+            dto.periodYear = d.year;
+            dto.periodMonth = d.month;
+          } else if (d.periodType === "quarterly") {
+            dto.periodYear = d.year;
+            dto.periodQuarter = d.quarter;
+          } else if (d.periodType === "annual") {
+            dto.periodYear = d.year;
+          } else {
+            dto.period = d.period.trim();
+          }
+          if (d.recurring) {
+            dto.frequency = d.frequency;
+            dto.dueDay = d.dueDay;
+          }
+        }
+        return updateTaxObligation(editing._id, dto);
+      }
       const dto: CreateTaxObligationInput = {
         type: d.type,
         periodType: d.periodType,
@@ -161,15 +235,18 @@ export function AddTaxObligationDialog({
       queryClient.invalidateQueries({ queryKey: ["taxObligations"] });
       onOpenChange(false);
       toast({
-        title: "Added to tax calendar",
-        description: o.recurring
-          ? "Future periods and reminders are created automatically."
-          : undefined,
+        title: editing ? "Obligation updated" : "Added to tax calendar",
+        description:
+          !editing && o.recurring
+            ? "Future periods and reminders are created automatically."
+            : undefined,
       });
     },
     onError: (err: any) =>
       toast({
-        title: "Failed to add obligation",
+        title: editing
+          ? "Failed to update obligation"
+          : "Failed to add obligation",
         description: err?.response?.data?.message,
         variant: "destructive",
       }),
@@ -191,9 +268,13 @@ export function AddTaxObligationDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add tax obligation</DialogTitle>
+          <DialogTitle>
+            {editing ? "Edit tax obligation" : "Add tax obligation"}
+          </DialogTitle>
           <DialogDescription>
             {taxTypeLabel(d.type)} · {periodLabel}
+            {locked &&
+              " — filed, so only the name, notes, priority and person responsible can change."}
           </DialogDescription>
         </DialogHeader>
 
@@ -220,6 +301,7 @@ export function AddTaxObligationDialog({
               <Label>Tax type</Label>
               <Select
                 value={d.type}
+                disabled={locked}
                 onValueChange={(v) => set("type", v as TaxObligationType)}
               >
                 <SelectTrigger>
@@ -246,6 +328,7 @@ export function AddTaxObligationDialog({
               <Label>Jurisdiction</Label>
               <Select
                 value={d.jurisdiction}
+                disabled={locked}
                 onValueChange={(v) => set("jurisdiction", v)}
               >
                 <SelectTrigger>
@@ -264,6 +347,7 @@ export function AddTaxObligationDialog({
               <Label>Currency</Label>
               <Select
                 value={d.currency}
+                disabled={locked}
                 onValueChange={(v) => set("currency", v)}
               >
                 <SelectTrigger>
@@ -283,6 +367,7 @@ export function AddTaxObligationDialog({
               <Label>Period type</Label>
               <Select
                 value={d.periodType}
+                disabled={locked}
                 onValueChange={(v) => {
                   const next = v as TaxPeriodType;
                   setD((p) => ({
@@ -309,6 +394,7 @@ export function AddTaxObligationDialog({
                 <Label>Period reference</Label>
                 <Input
                   value={d.period}
+                  disabled={locked}
                   onChange={(e) => set("period", e.target.value)}
                   placeholder="e.g. FY26 true-up"
                 />
@@ -322,6 +408,7 @@ export function AddTaxObligationDialog({
                   {d.periodType === "monthly" && (
                     <Select
                       value={String(d.month)}
+                      disabled={locked}
                       onValueChange={(v) => set("month", Number(v))}
                     >
                       <SelectTrigger>
@@ -339,6 +426,7 @@ export function AddTaxObligationDialog({
                   {d.periodType === "quarterly" && (
                     <Select
                       value={String(d.quarter)}
+                      disabled={locked}
                       onValueChange={(v) => set("quarter", Number(v))}
                     >
                       <SelectTrigger className="w-28">
@@ -355,6 +443,7 @@ export function AddTaxObligationDialog({
                   )}
                   <Select
                     value={String(d.year)}
+                    disabled={locked}
                     onValueChange={(v) => set("year", Number(v))}
                   >
                     <SelectTrigger className={onceOff ? "" : "w-28"}>
@@ -376,6 +465,7 @@ export function AddTaxObligationDialog({
               <Label>Due date</Label>
               <Input
                 type="date"
+                disabled={locked}
                 value={d.dueOn}
                 onChange={(e) => set("dueOn", e.target.value)}
               />
@@ -385,6 +475,7 @@ export function AddTaxObligationDialog({
               <Input
                 type="number"
                 min={0}
+                disabled={locked}
                 value={d.amount}
                 onChange={(e) => set("amount", e.target.value)}
                 placeholder="0"
@@ -451,10 +542,17 @@ export function AddTaxObligationDialog({
               </div>
               <Switch
                 checked={d.recurring}
-                disabled={onceOff}
+                disabled={onceOff || locked}
                 onCheckedChange={turnRecurring}
               />
             </div>
+            {editing?.recurring && !editing.nextDueOn && (
+              <p className="text-xs text-muted-foreground">
+                The next period of this series has already been created, so
+                changing the recurrence here only affects this entry — it will
+                not restart the series.
+              </p>
+            )}
             {onceOff && (
               <p className="text-xs text-muted-foreground">
                 A once-off obligation cannot repeat. Choose a monthly, quarterly
@@ -467,6 +565,7 @@ export function AddTaxObligationDialog({
                   <Label>Frequency</Label>
                   <Select
                     value={d.frequency}
+                    disabled={locked}
                     onValueChange={(v) =>
                       set("frequency", v as TaxRecurringFrequency)
                     }
@@ -487,6 +586,7 @@ export function AddTaxObligationDialog({
                   <Label>Day of month due</Label>
                   <Select
                     value={String(d.dueDay)}
+                    disabled={locked}
                     onValueChange={(v) => set("dueDay", Number(v))}
                   >
                     <SelectTrigger>
@@ -519,6 +619,7 @@ export function AddTaxObligationDialog({
               </div>
               <Switch
                 checked={d.requireDocuments}
+                disabled={locked}
                 onCheckedChange={(v) => set("requireDocuments", v)}
               />
             </div>
@@ -563,7 +664,11 @@ export function AddTaxObligationDialog({
               disabled={!valid || mut.isPending}
               onClick={() => mut.mutate()}
             >
-              {mut.isPending ? "Saving…" : "Save obligation"}
+              {mut.isPending
+                ? "Saving…"
+                : editing
+                  ? "Save changes"
+                  : "Save obligation"}
             </Button>
           </div>
         </DialogFooter>
