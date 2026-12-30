@@ -1,5 +1,6 @@
 import { defaultCurrency, withBase } from "@/lib/currency";
 import { CurrencySelect } from "@/components/CurrencySelect";
+import { PayrollTemplatesMenu } from "@/components/hr/PayrollTemplatesMenu";
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -101,6 +103,7 @@ import {
   deleteOvertimePolicy,
   type PayrollPolicy,
   type PayrollDeductionRule,
+  type Employee,
   type EmployeeLoan,
   type EmployeeOvertimeLog,
   type OvertimePolicy,
@@ -1282,7 +1285,9 @@ export default function HRPayroll() {
           <div className="flex justify-between items-center">
             <p className="text-sm text-muted-foreground">
               One policy per location (or a tenant-wide default). Rwanda's
-              statutory rates can be applied with one click.
+              statutory rates can be applied with one click. For any other
+              country, build the deductions yourself under Edit, or start from a
+              template.
             </p>
             <Button
               variant="outline"
@@ -1312,6 +1317,9 @@ export default function HRPayroll() {
                   <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Apply Rwanda
                   preset as default
                 </Button>
+                <div className="flex justify-center">
+                  <PayrollTemplatesMenu locationLabel="the tenant-wide default" />
+                </div>
               </CardContent>
             </Card>
           ) : (
@@ -1347,6 +1355,11 @@ export default function HRPayroll() {
                         <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Apply Rwanda
                         preset
                       </Button>
+                      <PayrollTemplatesMenu
+                        policy={p}
+                        locationId={p.locationId?._id}
+                        locationLabel={locName(p.locationId)}
+                      />
                       <Button
                         size="sm"
                         variant="outline"
@@ -1906,6 +1919,7 @@ export default function HRPayroll() {
         <PolicyEditorDialog
           policy={editingPolicy}
           locations={locations}
+          employees={employees}
           onClose={() => setEditingPolicy(null)}
           onSave={(dto) => upsertPolicyMutation.mutate(dto)}
           saving={upsertPolicyMutation.isPending}
@@ -2095,12 +2109,14 @@ function ComposePayslipEmailDialog({
 function PolicyEditorDialog({
   policy,
   locations,
+  employees,
   onClose,
   onSave,
   saving,
 }: {
   policy: PayrollPolicy;
   locations: HrLocation[];
+  employees: Employee[];
   onClose: () => void;
   onSave: (dto: any) => void;
   saving: boolean;
@@ -2132,6 +2148,9 @@ function PolicyEditorDialog({
         visibleToEmployee: true,
         isActive: true,
         isStatutoryPreset: false,
+        baseReducedBy: [],
+        appliesTo: "all",
+        employeeIds: [],
       },
     ]);
 
@@ -2475,6 +2494,12 @@ function PolicyEditorDialog({
                   </p>
                 </div>
               )}
+              <DeductionAdvancedOptions
+                rule={d}
+                otherRules={deductions.filter((o) => o.key !== d.key)}
+                employees={employees}
+                onChange={(patch) => updateDeduction(d.key, patch)}
+              />
               <label className="flex items-center gap-2 text-xs pt-1">
                 <Switch
                   checked={d.visibleToEmployee}
@@ -2513,6 +2538,125 @@ function PolicyEditorDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Two optional settings that let any country's rules be expressed:
+//  • "Charged after" — take other deductions off this line's base first
+//    (e.g. income tax charged on pay after social security).
+//  • "Charged to" — apply the line to everyone, or only to chosen employees
+//    (e.g. a student-loan deduction only some staff have).
+// Both default to "nothing special", which is how every existing line works.
+function DeductionAdvancedOptions({
+  rule,
+  otherRules,
+  employees,
+  onChange,
+}: {
+  rule: PayrollDeductionRule;
+  otherRules: PayrollDeductionRule[];
+  employees: Employee[];
+  onChange: (patch: Partial<PayrollDeductionRule>) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const reducedBy = rule.baseReducedBy ?? [];
+  const selectedIds = rule.employeeIds ?? [];
+  const mode = rule.appliesTo ?? "all";
+
+  const toggle = (list: string[], v: string) =>
+    list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+
+  const q = search.trim().toLowerCase();
+  const shown = employees.filter((e) =>
+    q ? `${e.firstName} ${e.lastName}`.toLowerCase().includes(q) : true,
+  );
+
+  return (
+    <div className="space-y-3 border-t pt-2">
+      <div className="grid md:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs">Charged to</Label>
+          <Select
+            value={mode}
+            onValueChange={(v: any) => onChange({ appliesTo: v })}
+          >
+            <SelectTrigger className="h-8">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Every employee</SelectItem>
+              <SelectItem value="selected">Selected employees only</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {otherRules.length > 0 && (
+          <div className="space-y-1">
+            <Label className="text-xs">
+              Charged after (taken off this line's base first)
+            </Label>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+              {otherRules.map((o) => (
+                <label
+                  key={o.key}
+                  className="flex items-center gap-1.5 text-xs"
+                >
+                  <Checkbox
+                    checked={reducedBy.includes(o.key)}
+                    onCheckedChange={() =>
+                      onChange({ baseReducedBy: toggle(reducedBy, o.key) })
+                    }
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {mode === "selected" && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-xs">
+              Employees charged this deduction ({selectedIds.length} selected)
+            </Label>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search employees"
+              className="h-7 max-w-[180px] text-xs"
+            />
+          </div>
+          <div className="max-h-40 overflow-y-auto rounded-md border divide-y bg-background">
+            {shown.length === 0 && (
+              <p className="px-3 py-2 text-xs text-muted-foreground">
+                No employees found.
+              </p>
+            )}
+            {shown.map((e) => (
+              <label
+                key={e._id}
+                className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer"
+              >
+                <Checkbox
+                  checked={selectedIds.includes(e._id)}
+                  onCheckedChange={() =>
+                    onChange({ employeeIds: toggle(selectedIds, e._id) })
+                  }
+                />
+                {e.firstName} {e.lastName}
+              </label>
+            ))}
+          </div>
+          {selectedIds.length === 0 && (
+            <p className="text-xs text-muted-foreground italic">
+              Nobody is selected yet, so this deduction is not charged to
+              anyone.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -18,8 +18,15 @@ export interface AssessmentQuestion {
   correctIndex?: number; // present only in the tenant's own view
 }
 
+// A draft is still being built: only the tenant sees it and nobody is
+// notified. Courses created before drafts existed have no status and are
+// published.
+export type CourseStatus = "draft" | "published";
+
 export interface Course {
   _id: string;
+  status?: CourseStatus;
+  publishedAt?: string | null;
   title: string;
   description: string | null;
   category: string;
@@ -95,16 +102,21 @@ export interface CourseFormPayload {
     correctIndex: number;
   }[];
   file?: File | null;
+  // "draft" saves it unpublished (only the title is needed); on an existing
+  // draft "published" publishes it. Leave out for a normal course.
+  status?: CourseStatus;
 }
 
 const buildCourseFormData = (payload: CourseFormPayload): FormData => {
   const form = new FormData();
   form.append("title", payload.title);
+  if (payload.status) form.append("status", payload.status);
   if (payload.description) form.append("description", payload.description);
   form.append("category", payload.category);
   form.append("kind", payload.kind);
   form.append("mandatory", String(payload.mandatory ?? false));
-  form.append("durationMinutes", String(payload.durationMinutes));
+  if (payload.durationMinutes >= 1)
+    form.append("durationMinutes", String(payload.durationMinutes));
   if (payload.externalUrl) form.append("externalUrl", payload.externalUrl);
   form.append("passMark", String(payload.passMark));
   form.append("questions", JSON.stringify(payload.questions));

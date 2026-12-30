@@ -63,11 +63,14 @@ import {
   fetchCourseStats,
   fetchCourseLeaderboard,
   type Course,
+  type CourseFormPayload,
   type CourseKind,
   type AssessmentQuestion,
 } from "@/lib/hr/hr-learning-api";
 
-const kindIcon = (k: CourseKind) =>
+const isDraft = (c: Pick<Course, "status">) => c.status === "draft";
+
+const kindIcon = (k: CourseKind | undefined) =>
   k === "video" ? PlayCircle : k === "pptx" ? Presentation : LinkIcon;
 
 const emptyQuestion = (): AssessmentQuestion => ({
@@ -134,8 +137,12 @@ function CourseBuilder({
 
   const fileSizeMb = file ? file.size / (1024 * 1024) : 0;
 
-  const canSave =
+  const editingDraft = !!initial && isDraft(initial);
+  // Everything a course needs before employees can see it.
+  const canPublish =
     title.trim() &&
+    category.trim() &&
+    duration >= 1 &&
     (kind === "link"
       ? externalUrl.trim()
       : file || initial?.asset?.url || externalUrl.trim()) &&
@@ -145,6 +152,8 @@ function CourseBuilder({
         q.options.every((o) => o.trim()) &&
         q.options.length >= 2,
     );
+  // A draft only needs a name to be saved.
+  const canSaveDraft = !!title.trim();
 
   const updateQuestion = (i: number, patch: Partial<AssessmentQuestion>) => {
     setQuestions((qs) =>
@@ -153,8 +162,8 @@ function CourseBuilder({
   };
 
   const saveMutation = useMutation({
-    mutationFn: () => {
-      const payload = {
+    mutationFn: (mode: "draft" | "publish") => {
+      const payload: CourseFormPayload = {
         title: title.trim(),
         description: description.trim() || undefined,
         category,
@@ -171,16 +180,20 @@ function CourseBuilder({
         })),
         file,
       };
+      if (mode === "draft") payload.status = "draft";
+      else if (editingDraft) payload.status = "published";
       return initial
         ? updateCourse(initial._id, payload)
         : createCourse(payload);
     },
-    onSuccess: () => {
+    onSuccess: (_course, mode) => {
       queryClient.invalidateQueries({ queryKey: ["courses"] });
       toast.success(
-        initial
-          ? "Course updated"
-          : "Course published — all employees notified.",
+        mode === "draft"
+          ? "Draft saved — publish it when it's ready."
+          : initial && !editingDraft
+            ? "Course updated"
+            : "Course published — all employees notified.",
       );
       onDone();
     },
@@ -365,16 +378,40 @@ function CourseBuilder({
         </Button>
       </div>
 
-      <DialogFooter>
-        <Button
-          disabled={!canSave || saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
-        >
-          {saveMutation.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-          ) : null}
-          {initial ? "Save changes" : "Publish course"}
-        </Button>
+      <DialogFooter className="gap-2 sm:justify-between">
+        <p className="text-xs text-muted-foreground self-center">
+          {/* {!initial || editingDraft
+            ? "Save a draft to finish later — employees only see a course once it is published."
+            : ""} */}
+        </p>
+        <div className="flex gap-2 justify-end">
+          {(!initial || editingDraft) && (
+            <Button
+              variant="outline"
+              disabled={!canSaveDraft || saveMutation.isPending}
+              onClick={() => saveMutation.mutate("draft")}
+            >
+              {saveMutation.isPending && saveMutation.variables === "draft" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Save draft
+            </Button>
+          )}
+          <Button
+            disabled={!canPublish || saveMutation.isPending}
+            title={
+              !canPublish
+                ? "Add the title, category, duration, course file or link and a complete assessment to publish"
+                : undefined
+            }
+            onClick={() => saveMutation.mutate("publish")}
+          >
+            {saveMutation.isPending && saveMutation.variables === "publish" ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : null}
+            {initial && !editingDraft ? "Save changes" : "Publish course"}
+          </Button>
+        </div>
       </DialogFooter>
     </div>
   );
@@ -515,36 +552,51 @@ function CourseCard({
               <h3 className="font-semibold truncate">{course.title}</h3>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {course.category} · {course.durationMinutes} min ·{" "}
+              {course.category || "No category yet"} ·{" "}
+              {course.durationMinutes ? `${course.durationMinutes} min` : "—"} ·{" "}
               {course.assessment.questions.length} question
               {course.assessment.questions.length === 1 ? "" : "s"}
             </p>
           </div>
-          {course.mandatory && (
-            <Badge
-              variant="outline"
-              className="bg-warning/10 text-warning border-warning/20"
-            >
-              Mandatory
-            </Badge>
-          )}
+          <div className="flex flex-col items-end gap-1">
+            {isDraft(course) && (
+              <Badge variant="outline" className="bg-muted text-foreground">
+                Draft
+              </Badge>
+            )}
+            {course.mandatory && (
+              <Badge
+                variant="outline"
+                className="bg-warning/10 text-warning border-warning/20"
+              >
+                Mandatory
+              </Badge>
+            )}
+          </div>
         </div>
         {course.description && (
           <p className="text-sm text-muted-foreground line-clamp-2">
             {course.description}
           </p>
         )}
-        <div>
-          <div className="flex justify-between text-xs mb-1">
-            <span className="text-muted-foreground">Completion rate</span>
-            <span className="font-medium">{stats?.completionRate ?? 0}%</span>
+        {isDraft(course) ? (
+          <p className="text-xs text-muted-foreground">
+            Draft — not visible to employees until you publish it.
+          </p>
+        ) : (
+          <div>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-muted-foreground">Completion rate</span>
+              <span className="font-medium">{stats?.completionRate ?? 0}%</span>
+            </div>
+            <Progress value={stats?.completionRate ?? 0} className="h-2" />
           </div>
-          <Progress value={stats?.completionRate ?? 0} className="h-2" />
-        </div>
+        )}
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted-foreground">
-            {stats?.enrolled ?? 0} enrolled · {stats?.completed ?? 0} completed
-            · avg {stats?.avgScore ?? 0}%
+            {isDraft(course)
+              ? ""
+              : `${stats?.enrolled ?? 0} enrolled · ${stats?.completed ?? 0} completed · avg ${stats?.avgScore ?? 0}%`}
           </span>
           <div className="flex items-center gap-1">
             <Button size="sm" variant="ghost" onClick={onEdit}>
@@ -561,9 +613,11 @@ function CourseCard({
             >
               <Trash2 className="h-3.5 w-3.5 text-destructive" />
             </Button>
-            <Button size="sm" variant="outline" onClick={onLeaderboard}>
-              <Trophy className="h-3.5 w-3.5 mr-1" /> Leaderboard
-            </Button>
+            {!isDraft(course) && (
+              <Button size="sm" variant="outline" onClick={onLeaderboard}>
+                <Trophy className="h-3.5 w-3.5 mr-1" /> Leaderboard
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>
@@ -581,6 +635,9 @@ export default function HRLearning() {
     queryFn: fetchCourses,
   });
 
+  const drafts = courses.filter(isDraft);
+  const published = courses.filter((c) => !isDraft(c));
+
   const openBuilder = (c?: Course) => {
     setEditing(c ?? null);
     setBuilderOpen(true);
@@ -593,6 +650,8 @@ export default function HRLearning() {
           <h1 className="text-2xl font-bold">Learning & Development</h1>
           <p className="text-sm text-muted-foreground">
             Publish courses, build assessments and track employee learning.
+            {drafts.length > 0 &&
+              ` ${drafts.length} draft${drafts.length === 1 ? "" : "s"} waiting to be published.`}
           </p>
         </div>
         <Dialog open={builderOpen} onOpenChange={setBuilderOpen}>
@@ -604,7 +663,11 @@ export default function HRLearning() {
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                {editing ? "Edit course" : "Upload a new course"}
+                {editing
+                  ? isDraft(editing)
+                    ? "Edit draft course"
+                    : "Edit course"
+                  : "Upload a new course"}
               </DialogTitle>
             </DialogHeader>
             <CourseBuilder
@@ -618,25 +681,28 @@ export default function HRLearning() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat
           label="Courses"
-          value={courses.length}
+          value={published.length}
           icon={BookOpen}
           tone="from-primary to-secondary"
         />
         <Stat
           label="Mandatory"
-          value={courses.filter((c) => c.mandatory).length}
+          value={published.filter((c) => c.mandatory).length}
           icon={GraduationCap}
           tone="from-blue-500 to-cyan-500"
         />
         <Stat
           label="Optional"
-          value={courses.filter((c) => !c.mandatory).length}
+          value={published.filter((c) => !c.mandatory).length}
           icon={Award}
           tone="from-emerald-500 to-teal-500"
         />
         <Stat
           label="Total questions"
-          value={courses.reduce((s, c) => s + c.assessment.questions.length, 0)}
+          value={published.reduce(
+            (s, c) => s + c.assessment.questions.length,
+            0,
+          )}
           icon={Clock}
           tone="from-amber-500 to-orange-500"
         />

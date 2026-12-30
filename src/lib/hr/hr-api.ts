@@ -1283,6 +1283,11 @@ export interface PayrollDeductionRule {
   visibleToEmployee: boolean;
   isActive: boolean;
   isStatutoryPreset: boolean;
+  /** Keys of other deduction lines taken off this line's base first (e.g. PAYE after NSSF). */
+  baseReducedBy?: string[];
+  /** 'selected' charges only the employees in `employeeIds`. Default 'all'. */
+  appliesTo?: "all" | "selected";
+  employeeIds?: string[];
 }
 
 export interface AllowanceType {
@@ -1351,6 +1356,39 @@ export const applyRwandaPayrollPreset = async (dto: {
   overwrite?: boolean;
 }): Promise<PayrollPolicy> => {
   const res = await api.post("/hr/payroll/policy/apply-rwanda-preset", dto);
+  return res.data?.data ?? res.data;
+};
+
+// Optional payroll templates (starting points for any country) that can be
+// loaded into a policy. By default loading one only adds the lines the policy
+// doesn't have yet.
+export interface PayrollTemplate {
+  id: string;
+  label: string;
+  country: string;
+  currency: string;
+  payFrequency: "monthly";
+  note: string;
+  deductions: { key: string; label: string }[];
+}
+
+export const fetchPayrollTemplates = async (): Promise<PayrollTemplate[]> => {
+  const res = await api.get("/hr/payroll/policy/templates");
+  const d = res.data?.data ?? res.data;
+  return Array.isArray(d) ? d : [];
+};
+
+export const applyPayrollTemplate = async (dto: {
+  templateId: string;
+  locationId?: string;
+  replaceExisting?: boolean;
+}): Promise<{
+  policy: PayrollPolicy;
+  added: string[];
+  replaced: string[];
+  kept: string[];
+}> => {
+  const res = await api.post("/hr/payroll/policy/apply-template", dto);
   return res.data?.data ?? res.data;
 };
 
